@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Gestão Financeira" />
+  <title>Gestão Financeira & Caixa</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-bg: #fee2e2;
+      --warning: #d97706;
+      --warning-bg: #fef3c7;
+      --success: #16a34a;
+      --success-bg: #dcfce7;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; -webkit-text-size-adjust: 100%; }
+
+    #login-screen {
+      min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .login-box {
+      background: var(--card); padding: 28px 22px; border-radius: 12px; width: 100%; max-width: 400px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08); border: 1px solid var(--border);
+    }
+    .login-box h1 { font-size: 1.35rem; margin-bottom: 6px; }
+    .login-box p { color: var(--muted); font-size: 0.9rem; margin-bottom: 20px; }
+
+    #app-screen { display: none; max-width: 1320px; margin: 0 auto; padding: 16px; }
+    header {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      background: var(--card); padding: 14px 18px; border-radius: 12px; border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    header h2 { font-size: 1.15rem; }
+    .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    .tabs {
+      display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: nowrap;
+      overflow-x: auto; padding-bottom: 6px; -webkit-overflow-scrolling: touch;
+    }
+    .tab-btn {
+      padding: 10px 14px; border: 1px solid var(--border); background: var(--card);
+      border-radius: 8px; cursor: pointer; font-weight: 600; color: var(--muted); transition: 0.2s;
+      white-space: nowrap; flex-shrink: 0; font-size: 0.88rem;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .cards-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px;
+    }
+    .stat-card {
+      background: var(--card); padding: 16px; border-radius: 10px; border: 1px solid var(--border);
+    }
+    .stat-card span { font-size: 0.78rem; color: var(--muted); font-weight: 700; display: block; }
+    .stat-card strong { font-size: 1.35rem; margin-top: 6px; display: block; }
+    .text-danger { color: var(--danger); }
+    .text-warning { color: var(--warning); }
+    .text-success { color: var(--success); }
+    .text-primary { color: var(--primary); }
+
+    .panel {
+      background: var(--card); padding: 16px; border-radius: 12px; border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .panel h3 { margin-bottom: 14px; font-size: 1.05rem; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .form-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; align-items: end;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; }
+    .field label { font-size: 0.84rem; font-weight: 600; color: var(--text); }
+    input, select {
+      padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem;
+      background: #fff; color: var(--text); width: 100%; min-height: 42px;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--primary); }
+
+    button {
+      padding: 10px 14px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer;
+      font-size: 0.88rem; transition: 0.2s; min-height: 40px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-warning { background: var(--warning); color: #fff; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-sm { padding: 7px 10px; font-size: 0.78rem; min-height: 34px; }
+
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; min-width: 640px; }
+    th, td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { background: #f8fafc; font-weight: 700; color: var(--muted); font-size: 0.76rem; text-transform: uppercase; }
+    tr:hover { background: #f8fafc; }
+
+    .badge { padding: 4px 8px; border-radius: 6px; font-size: 0.74rem; font-weight: 700; display: inline-block; }
+    .badge-vencido { background: var(--danger-bg); color: var(--danger); }
+    .badge-hoje { background: var(--warning-bg); color: var(--warning); }
+    .badge-prazo { background: #dbeafe; color: var(--primary); }
+    .badge-pago { background: var(--success-bg); color: var(--success); }
+    .badge-role { background: #ede9fe; color: #6d28d9; margin-left: 6px; }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+    .filters select, .filters input { width: auto; min-width: 170px; max-width: 240px; }
+    .feedback-msg { font-size: 0.88rem; margin-top: 8px; }
+
+    .relatorio-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 14px;
+    }
+    .resumo-box {
+      border: 1px solid var(--border); border-radius: 10px; padding: 14px; background: #f8fafc;
+    }
+    .resumo-box h4 { margin-bottom: 10px; font-size: 0.96rem; color: var(--text); border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    .resumo-linha { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; font-size: 0.9rem; }
+    .resumo-total {
+      display: flex; justify-content: space-between; gap: 8px; padding-top: 10px; margin-top: 8px;
+      border-top: 2px solid var(--border); font-weight: 700; font-size: 0.98rem;
+    }
+    .acoes-cell { display: flex; gap: 6px; align-items: center; }
+
+    @media (max-width: 768px) {
+      #app-screen { padding: 10px; }
+      header { padding: 12px 14px; }
+      .header-actions { width: 100%; justify-content: flex-start; }
+      .header-actions button { flex: 1 1 auto; }
+      .panel { padding: 14px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .cards-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .stat-card strong { font-size: 1.15rem; }
+      .filters { flex-direction: column; align-items: stretch; }
+      .filters select, .filters input, .filters button {
+        width: 100%; max-width: 100%; min-width: 0;
+      }
+      input, select { font-size: 16px; }
+    }
+
+    @media (max-width: 420px) {
+      .cards-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="login-screen">
+    <div class="login-box">
+      <h1>Controle Financeiro</h1>
+      <p>Entre com sua conta de operador ou administrador.</p>
+      <form id="login-form">
+        <div class="field">
+          <label>E-mail</label>
+          <input type="email" id="login-email" required placeholder="seu@email.com" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label>Senha</label>
+          <input type="password" id="login-password" required placeholder="••••••••" autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn-primary" style="width: 100%; margin-top: 8px;">Entrar</button>
+        <div id="login-msg" class="feedback-msg text-danger"></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="app-screen">
+    <header>
+      <div>
+        <h2>
+          Gestão Financeira & Caixa
+          <span id="role-badge" class="badge badge-role"></span>
+        </h2>
+        <small id="user-email-display" style="color: var(--muted);"></small>
+      </div>
+      <div class="header-actions">
+        <button class="btn-outline admin-only" onclick="copiarResumoWhatsApp()">📋 Resumo WhatsApp</button>
+        <button class="btn-outline admin-only" onclick="carregarTudo()">🔄 Atualizar</button>
+        <button class="btn-danger btn-sm" onclick="fazerLogout()">Sair</button>
+      </div>
+    </header>
+
+    <div id="admin-cards" class="cards-grid admin-only">
+      <div class="stat-card">
+        <span>TOTAL VENCIDO</span>
+        <strong id="card-vencido" class="text-danger">R$ 0,00</strong>
+      </div>
+      <div class="stat-card">
+        <span>A VENCER (NO PRAZO)</span>
+        <strong id="card-avencer" class="text-warning">R$ 0,00</strong>
+      </div>
+      <div class="stat-card">
+        <span>TOTAL PENDENTE GERAL</span>
+        <strong id="card-pendente" class="text-primary">R$ 0,00</strong>
+      </div>
+      <div class="stat-card">
+        <span>CONTA ASSINADA EM ABERTO</span>
+        <strong id="card-assinada" class="text-danger">R$ 0,00</strong>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button id="tab-btn-caixa" class="tab-btn" onclick="abrirAba('aba-caixa', this)">🧾 Fechamento de Caixa</button>
+      <button id="tab-btn-lancar-assinada" class="tab-btn" onclick="abrirAba('aba-lancar-assinada', this)">✍️ Lançar Conta Assinada</button>
+      <button id="tab-btn-pagamentos" class="tab-btn admin-only" onclick="abrirAba('aba-pagamentos', this)">💸 Contas a Pagar</button>
+      <button id="tab-btn-credores" class="tab-btn admin-only" onclick="abrirAba('aba-credores', this)">📊 Resumo por Credor</button>
+      <button id="tab-btn-relatorio" class="tab-btn admin-only" onclick="abrirAba('aba-relatorio', this)">📈 Relatório (PDF)</button>
+      <button id="tab-btn-gestao-assinada" class="tab-btn admin-only" onclick="abrirAba('aba-gestao-assinada', this)">👥 Funcionários & Assinada</button>
+      <button id="tab-btn-fornecedores" class="tab-btn admin-only" onclick="abrirAba('aba-fornecedores', this)">🏢 Fornecedores</button>
+    </div>
+
+    <div id="aba-caixa" class="tab-content">
+      <div class="panel">
+        <h3>Lançar Fechamento de Caixa</h3>
+        <form id="form-caixa" class="form-grid">
+          <div class="field">
+            <label>Data</label>
+            <input type="date" id="cx-data" required />
+          </div>
+          <div class="field">
+            <label>Dinheiro (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="cx-dinheiro" value="0" />
+          </div>
+          <div class="field">
+            <label>Pix (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="cx-pix" value="0" />
+          </div>
+          <div class="field">
+            <label>Cartão Crédito (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="cx-credito" value="0" />
+          </div>
+          <div class="field">
+            <label>Cartão Débito (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="cx-debito" value="0" />
+          </div>
+          <div class="field">
+            <label>iFood (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="cx-ifood" value="0" />
+          </div>
+          <div class="field">
+            <label>99Food (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="cx-food99" value="0" />
+          </div>
+          <div class="field">
+            <label>Sangrias / Saídas (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="cx-sangrias" value="0" />
+          </div>
+          <div class="field">
+            <label>Observações</label>
+            <input type="text" id="cx-obs" placeholder="Diferenças, vales, etc." />
+          </div>
+          <div class="field">
+            <button type="submit" class="btn-success">Salvar Fechamento</button>
+          </div>
+        </form>
+        <div id="op-caixa-msg" class="feedback-msg"></div>
+      </div>
+
+      <div class="panel admin-only">
+        <h3>Histórico de Fechamentos</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Dinheiro</th>
+                <th>Pix</th>
+                <th>Crédito</th>
+                <th>Débito</th>
+                <th>iFood</th>
+                <th>99Food</th>
+                <th>Saídas</th>
+                <th>Total Líquido</th>
+                <th>Obs.</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-caixa"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="aba-lancar-assinada" class="tab-content">
+      <div class="panel">
+        <h3>Lançar Valor na Conta Assinada</h3>
+        <form id="form-assinada" class="form-grid">
+          <div class="field">
+            <label>Funcionário</label>
+            <select id="ass-funcionario" required></select>
+          </div>
+          <div class="field">
+            <label>Valor (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="ass-valor" required placeholder="0,00" />
+          </div>
+          <div class="field">
+            <label>Data</label>
+            <input type="date" id="ass-data" required />
+          </div>
+          <div class="field">
+            <label>Descrição / Item</label>
+            <input type="text" id="ass-desc" placeholder="Ex: Pizza, bebida, lanche" />
+          </div>
+          <div class="field">
+            <button type="submit" class="btn-success">Lançar na Conta</button>
+          </div>
+        </form>
+        <div id="op-assinada-msg" class="feedback-msg"></div>
+      </div>
+    </div>
+
+    <div id="aba-pagamentos" class="tab-content admin-only">
+      <div class="panel">
+        <h3>Novo Lançamento a Pagar</h3>
+        <form id="form-pagamento" class="form-grid">
+          <div class="field">
+            <label>Fornecedor / Credor</label>
+            <select id="pag-fornecedor" required></select>
+          </div>
+          <div class="field">
+            <label>Valor (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="pag-valor" required placeholder="0,00" />
+          </div>
+          <div class="field">
+            <label>Data de Vencimento</label>
+            <input type="date" id="pag-vencimento" required />
+          </div>
+          <div class="field">
+            <label>Forma Pagto.</label>
+            <select id="pag-forma">
+              <option value="Boleto">Boleto</option>
+              <option value="Pix">Pix</option>
+              <option value="Dinheiro">Dinheiro</option>
+              <option value="Débito Automático">Débito Automático</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Observação / NF</label>
+            <input type="text" id="pag-desc" placeholder="Ex: NF 1234" />
+          </div>
+          <div class="field">
+            <button type="submit" class="btn-primary">+ Adicionar Conta</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h3>Lista de Pagamentos</h3>
+        <div class="filters">
+          <select id="filtro-status" onchange="renderizarPagamentos()">
+            <option value="PENDENTES">Apenas Pendentes</option>
+            <option value="VENCIDOS">Somente Vencidos (por data)</option>
+            <option value="PAGO">Somente Pagos</option>
+            <option value="TODOS">Todos</option>
+          </select>
+          <select id="filtro-fornecedor" onchange="renderizarPagamentos()">
+            <option value="">Todos os Fornecedores</option>
+          </select>
+          <input type="date" id="filtro-data-venc" title="Filtrar por data de vencimento" onchange="renderizarPagamentos()" />
+          <select id="filtro-ordem-data" onchange="renderizarPagamentos()">
+            <option value="ASC">Data: Mais antigo primeiro</option>
+            <option value="DESC">Data: Mais recente primeiro</option>
+          </select>
+          <button type="button" class="btn-outline btn-sm" onclick="limparFiltrosPagamentos()">Limpar Filtros</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Vencimento</th>
+                <th>Status</th>
+                <th>Credor</th>
+                <th>Observação</th>
+                <th>Forma</th>
+                <th>Valor</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-pagamentos"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="aba-credores" class="tab-content admin-only">
+      <div class="panel">
+        <h3>Saldos Pendentes Agrupados por Credor</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fornecedor / Credor</th>
+                <th>Qtd. Títulos em Aberto</th>
+                <th>Qtd. Vencidos</th>
+                <th>Total Vencido</th>
+                <th>Total Pendente</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-credores"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="aba-relatorio" class="tab-content admin-only">
+      <div class="panel">
+        <h3>Relatório Financeiro por Período (Entradas x Saídas)</h3>
+        <div class="form-grid" style="max-width: 760px;">
+          <div class="field">
+            <label>Data Inicial</label>
+            <input type="date" id="rel-inicio" onchange="gerarVisualizacaoRelatorio()" />
+          </div>
+          <div class="field">
+            <label>Data Final</label>
+            <input type="date" id="rel-fim" onchange="gerarVisualizacaoRelatorio()" />
+          </div>
+          <div class="field">
+            <button type="button" class="btn-primary" onclick="gerarVisualizacaoRelatorio()">🔍 Filtrar Período</button>
+          </div>
+          <div class="field">
+            <button type="button" class="btn-danger" onclick="baixarRelatorioPDF()">📄 Baixar PDF</button>
+          </div>
+        </div>
+
+        <div class="relatorio-grid">
+          <div class="resumo-box">
+            <h4>📥 Entradas por Meio de Pagamento</h4>
+            <div class="resumo-linha"><span>Dinheiro:</span><strong id="rel-dinheiro">R$ 0,00</strong></div>
+            <div class="resumo-linha"><span>Pix:</span><strong id="rel-pix">R$ 0,00</strong></div>
+            <div class="resumo-linha"><span>Cartão Crédito:</span><strong id="rel-credito">R$ 0,00</strong></div>
+            <div class="resumo-linha"><span>Cartão Débito:</span><strong id="rel-debito">R$ 0,00</strong></div>
+            <div class="resumo-linha"><span>iFood:</span><strong id="rel-ifood">R$ 0,00</strong></div>
+            <div class="resumo-linha"><span>99Food:</span><strong id="rel-food99">R$ 0,00</strong></div>
+            <div class="resumo-total text-success">
+              <span>TOTAL DE ENTRADAS:</span>
+              <span id="rel-total-entradas">R$ 0,00</span>
+            </div>
+          </div>
+
+          <div class="resumo-box">
+            <h4>📤 Saídas & Resultado do Período</h4>
+            <div class="resumo-linha"><span>Sangrias / Saídas de Caixa:</span><strong id="rel-sangrias" class="text-danger">R$ 0,00</strong></div>
+            <div class="resumo-linha"><span>Contas / Boletos Pagos:</span><strong id="rel-contas-pagas" class="text-danger">R$ 0,00</strong></div>
+            <div class="resumo-total text-danger">
+              <span>TOTAL DE SAÍDAS:</span>
+              <span id="rel-total-saidas">R$ 0,00</span>
+            </div>
+            <div class="resumo-total" style="margin-top: 14px; font-size: 1.04rem;">
+              <span>SALDO LÍQUIDO:</span>
+              <span id="rel-saldo-final" class="text-primary">R$ 0,00</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Detalhamento de Contas Pagas no Período</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data Pagto.</th>
+                <th>Credor</th>
+                <th>Observação</th>
+                <th>Forma</th>
+                <th>Valor Pago</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-rel-saidas"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="aba-gestao-assinada" class="tab-content admin-only">
+      <div class="panel">
+        <h3>Cadastrar Funcionário</h3>
+        <form id="form-funcionario" class="form-grid">
+          <div class="field">
+            <label>Nome do Funcionário</label>
+            <input type="text" id="func-nome" required placeholder="Nome completo" />
+          </div>
+          <div class="field">
+            <label>Cargo</label>
+            <input type="text" id="func-cargo" placeholder="Ex: Pizzaiolo, Motoboy, Atendente" />
+          </div>
+          <div class="field">
+            <button type="submit" class="btn-primary">+ Cadastrar Funcionário</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h3>Resumo por Funcionário (Conta Assinada em Aberto)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Funcionário</th>
+                <th>Qtd. Lançamentos</th>
+                <th>Total em Aberto</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-resumo-assinada"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Extrato Detalhado em Aberto</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Funcionário</th>
+                <th>Descrição</th>
+                <th>Valor</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-extrato-assinada"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="aba-fornecedores" class="tab-content admin-only">
+      <div class="panel">
+        <h3>Cadastrar Novo Fornecedor</h3>
+        <form id="form-fornecedor" class="form-grid">
+          <div class="field">
+            <label>Nome do Fornecedor</label>
+            <input type="text" id="forn-nome" required placeholder="Ex: Triunfo Com. Alimentos" />
+          </div>
+          <div class="field">
+            <label>Categoria</label>
+            <select id="forn-categoria">
+              <option value="Insumos">Insumos</option>
+              <option value="Embalagens">Embalagens</option>
+              <option value="Contas Fixas">Contas Fixas</option>
+              <option value="Serviços / Sistemas">Serviços / Sistemas</option>
+              <option value="Outros">Outros</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Chave Pix</label>
+            <input type="text" id="forn-pix" placeholder="CNPJ, E-mail ou Telefone" />
+          </div>
+          <div class="field">
+            <label>CNPJ / CPF</label>
+            <input type="text" id="forn-doc" placeholder="00.000.000/0001-00" />
+          </div>
+          <div class="field">
+            <button type="submit" class="btn-primary">Cadastrar Fornecedor</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h3>Fornecedores Cadastrados</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Categoria</th>
+                <th>Chave Pix</th>
+                <th>Documento</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-fornecedores"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://mfaizizaoydaeqpougmg.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_NN1K7C_Hasek7HsTryD3FA_4_xNkN9h';
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let usuarioRole = 'operador';
+    let listaFornecedores = [];
+    let listaPagamentos = [];
+    let listaFechamentos = [];
+    let listaFuncionarios = [];
+    let listaAssinada = [];
+    let dadosRelatorioAtual = null;
+
+    const fmtMoeda = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const fmtData = (iso) => {
+      if (!iso) return '-';
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}/${y}`;
+    };
+    const hojeISO = () => new Date().toISOString().split('T')[0];
+    const primeiroDiaMesISO = () => {
+      const d = new Date();
+      return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().split('T')[0];
+    };
+
+    async function verificarSessao() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) {
+        document.getElementById('login-screen').style.display = 'flex';
+        document.getElementById('app-screen').style.display = 'none';
+        return;
+      }
+
+      const { data: perfil } = await sb
+        .from('perfis')
+        .select('role')
+        .eq('id', session.user.id)
+        .single();
+
+      usuarioRole = perfil?.role === 'admin' ? 'admin' : 'operador';
+
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app-screen').style.display = 'block';
+      document.getElementById('user-email-display').textContent = `Conectado como: ${session.user.email}`;
+      document.getElementById('role-badge').textContent = usuarioRole.toUpperCase();
+      document.getElementById('cx-data').value = hojeISO();
+      document.getElementById('ass-data').value = hojeISO();
+      document.getElementById('rel-inicio').value = primeiroDiaMesISO();
+      document.getElementById('rel-fim').value = hojeISO();
+
+      aplicarPermissoesUI();
+
+      if (usuarioRole === 'admin') {
+        abrirAba('aba-pagamentos', document.getElementById('tab-btn-pagamentos'));
+        await carregarTudo();
+      } else {
+        abrirAba('aba-caixa', document.getElementById('tab-btn-caixa'));
+        await carregarFuncionariosParaOperador();
+      }
+    }
+
+    function aplicarPermissoesUI() {
+      const isAdmin = usuarioRole === 'admin';
+      document.querySelectorAll('.admin-only').forEach(el => {
+        el.style.display = isAdmin ? '' : 'none';
+      });
+    }
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value;
+      const password = document.getElementById('login-password').value;
+      const msg = document.getElementById('login-msg');
+      msg.textContent = 'Entrando...';
+
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) {
+        msg.textContent = 'Erro ao entrar: ' + error.message;
+      } else {
+        msg.textContent = '';
+        verificarSessao();
+      }
+    });
+
+    async function fazerLogout() {
+      await sb.auth.signOut();
+      verificarSessao();
+    }
+
+    function abrirAba(idAba, btn) {
+      const abasPermitidasOperador = ['aba-caixa', 'aba-lancar-assinada'];
+      if (usuarioRole !== 'admin' && !abasPermitidasOperador.includes(idAba)) return;
+
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      document.getElementById(idAba).classList.add('active');
+      if (btn) {
+        btn.classList.add('active');
+        btn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+      }
+
+      if (idAba === 'aba-relatorio' && usuarioRole === 'admin') {
+        gerarVisualizacaoRelatorio();
+      }
+    }
+
+    async function carregarFuncionariosParaOperador() {
+      const { data } = await sb
+        .from('funcionarios')
+        .select('id, nome')
+        .eq('ativo', true)
+        .order('nome', { ascending: true });
+
+      if (data) {
+        listaFuncionarios = data;
+        preencherSelectFuncionarios();
+      }
+    }
+
+    function preencherSelectFuncionarios() {
+      const selFuncAss = document.getElementById('ass-funcionario');
+      selFuncAss.innerHTML = '<option value="">Selecione...</option>' +
+        listaFuncionarios.map(f => `<option value="${f.id}">${f.nome}</option>`).join('');
+    }
+
+    async function carregarTudo() {
+      if (usuarioRole !== 'admin') return;
+
+      const [resForn, resPag, resCx, resFunc, resAss] = await Promise.all([
+        sb.from('fornecedores').select('*').order('nome', { ascending: true }),
+        sb.from('pagamentos').select('*, fornecedores(nome)').order('data_vencimento', { ascending: true }),
+        sb.from('fechamentos_caixa').select('*').order('data_fechamento', { ascending: false }),
+        sb.from('funcionarios').select('*').order('nome', { ascending: true }),
+        sb.from('conta_assinada_lancamentos').select('*, funcionarios(nome)').eq('zerado', false).order('data_lancamento', { ascending: false })
+      ]);
+
+      if (resForn.data) listaFornecedores = resForn.data;
+      if (resPag.data) listaPagamentos = resPag.data;
+      if (resCx.data) listaFechamentos = resCx.data;
+      if (resFunc.data) listaFuncionarios = resFunc.data;
+      if (resAss.data) listaAssinada = resAss.data;
+
+      atualizarSelects();
+      renderizarFornecedores();
+      renderizarPagamentos();
+      renderizarCredores();
+      renderizarCaixa();
+      renderizarAssinada();
+      atualizarCards();
+      gerarVisualizacaoRelatorio();
+    }
+
+    function atualizarSelects() {
+      const selFornCad = document.getElementById('pag-fornecedor');
+      const selFornFilt = document.getElementById('filtro-fornecedor');
+
+      selFornCad.innerHTML = '<option value="">Selecione...</option>' +
+        listaFornecedores.map(f => `<option value="${f.id}">${f.nome}</option>`).join('');
+
+      selFornFilt.innerHTML = '<option value="">Todos os Fornecedores</option>' +
+        listaFornecedores.map(f => `<option value="${f.id}">${f.nome}</option>`).join('');
+
+      preencherSelectFuncionarios();
+    }
+
+    function atualizarCards() {
+      const hoje = hojeISO();
+      let vencido = 0, aVencer = 0, assinadaAberta = 0;
+
+      listaPagamentos.forEach(p => {
+        if (p.status === 'PENDENTE') {
+          if (p.data_vencimento < hoje) vencido += Number(p.valor);
+          else aVencer += Number(p.valor);
+        }
+      });
+
+      listaAssinada.forEach(a => {
+        assinadaAberta += Number(a.valor);
+      });
+
+      document.getElementById('card-vencido').textContent = fmtMoeda(vencido);
+      document.getElementById('card-avencer').textContent = fmtMoeda(aVencer);
+      document.getElementById('card-pendente').textContent = fmtMoeda(vencido + aVencer);
+      document.getElementById('card-assinada').textContent = fmtMoeda(assinadaAberta);
+    }
+
+    function gerarVisualizacaoRelatorio() {
+      if (usuarioRole !== 'admin') return;
+
+      const inicio = document.getElementById('rel-inicio').value;
+      const fim = document.getElementById('rel-fim').value;
+      if (!inicio || !fim) return;
+
+      const cxFiltrados = listaFechamentos.filter(c => c.data_fechamento >= inicio && c.data_fechamento <= fim);
+      const pagosFiltrados = listaPagamentos.filter(p =>
+        p.status === 'PAGO' && p.data_pagamento && p.data_pagamento >= inicio && p.data_pagamento <= fim
+      );
+
+      let dinheiro = 0, pix = 0, credito = 0, debito = 0, ifood = 0, food99 = 0, sangrias = 0;
+      cxFiltrados.forEach(c => {
+        dinheiro += Number(c.dinheiro || 0);
+        pix += Number(c.pix || 0);
+        credito += Number(c.credito || 0);
+        debito += Number(c.debito || 0);
+        ifood += Number(c.ifood || 0);
+        food99 += Number(c.food99 || 0);
+        sangrias += Number(c.sangrias_saidas || 0);
+      });
+
+      const totalEntradas = dinheiro + pix + credito + debito + ifood + food99;
+      const contasPagas = pagosFiltrados.reduce((acc, p) => acc + Number(p.valor || 0), 0);
+      const totalSaidas = sangrias + contasPagas;
+      const saldoFinal = totalEntradas - totalSaidas;
+
+      document.getElementById('rel-dinheiro').textContent = fmtMoeda(dinheiro);
+      document.getElementById('rel-pix').textContent = fmtMoeda(pix);
+      document.getElementById('rel-credito').textContent = fmtMoeda(credito);
+      document.getElementById('rel-debito').textContent = fmtMoeda(debito);
+      document.getElementById('rel-ifood').textContent = fmtMoeda(ifood);
+      document.getElementById('rel-food99').textContent = fmtMoeda(food99);
+      document.getElementById('rel-total-entradas').textContent = fmtMoeda(totalEntradas);
+
+      document.getElementById('rel-sangrias').textContent = fmtMoeda(sangrias);
+      document.getElementById('rel-contas-pagas').textContent = fmtMoeda(contasPagas);
+      document.getElementById('rel-total-saidas').textContent = fmtMoeda(totalSaidas);
+
+      const saldoEl = document.getElementById('rel-saldo-final');
+      saldoEl.textContent = fmtMoeda(saldoFinal);
+      saldoEl.className = saldoFinal >= 0 ? 'text-success' : 'text-danger';
+
+      document.getElementById('tabela-rel-saidas').innerHTML = pagosFiltrados.length
+        ? pagosFiltrados.map(p => `
+            <tr>
+              <td>${fmtData(p.data_pagamento)}</td>
+              <td><strong>${p.fornecedores?.nome || '-'}</strong></td>
+              <td>${p.descricao || '-'}</td>
+              <td>${p.forma_pagamento || '-'}</td>
+              <td class="text-danger"><strong>${fmtMoeda(p.valor)}</strong></td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="5" style="color: var(--muted);">Nenhuma conta paga registrada neste período.</td></tr>';
+
+      dadosRelatorioAtual = {
+        inicio, fim,
+        dinheiro, pix, credito, debito, ifood, food99, totalEntradas,
+        sangrias, contasPagas, totalSaidas, saldoFinal,
+        cxFiltrados, pagosFiltrados
+      };
+    }
+
+    function baixarRelatorioPDF() {
+      if (usuarioRole !== 'admin') return;
+      gerarVisualizacaoRelatorio();
+      if (!dadosRelatorioAtual) return alert('Selecione a data inicial e a data final.');
+
+      const d = dadosRelatorioAtual;
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+
+      doc.setFillColor(30, 41, 59);
+      doc.rect(0, 0, 210, 28, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(15);
+      doc.text('RELATORIO FINANCEIRO - ENTRADAS E SAIDAS', 14, 13);
+      doc.setFontSize(10);
+      doc.text(`Periodo: ${fmtData(d.inicio)} ate ${fmtData(d.fim)}   |   Emitido em: ${fmtData(hojeISO())}`, 14, 21);
+
+      doc.setTextColor(30, 41, 59);
+      doc.setFontSize(11);
+      doc.text('1. Resumo de Entradas por Meio de Pagamento', 14, 38);
+
+      doc.autoTable({
+        startY: 41,
+        head: [['Meio de Pagamento', 'Valor Acumulado']],
+        body: [
+          ['Dinheiro', fmtMoeda(d.dinheiro)],
+          ['Pix', fmtMoeda(d.pix)],
+          ['Cartao de Credito', fmtMoeda(d.credito)],
+          ['Cartao de Debito', fmtMoeda(d.debito)],
+          ['iFood', fmtMoeda(d.ifood)],
+          ['99Food', fmtMoeda(d.food99)],
+          [{ content: 'TOTAL DE ENTRADAS', styles: { fontStyle: 'bold', fillColor: [220, 252, 231] } },
+           { content: fmtMoeda(d.totalEntradas), styles: { fontStyle: 'bold', fillColor: [220, 252, 231] } }]
+        ],
+        theme: 'grid',
+        headStyles: { fillColor: [37, 99, 235] },
+        styles: { fontSize: 9.5 }
+      });
+
+      const ySaidas = doc.lastAutoTable.finalY + 10;
+      doc.setFontSize(11);
+      doc.text('2. Resumo de Saidas e Saldo Liquido', 14, ySaidas);
+
+      doc.autoTable({
+        startY: ySaidas + 3,
+        head: [['Categoria', 'Valor']],
+        body: [
+          ['Sangrias / Saidas de Caixa', fmtMoeda(d.sangrias)],
+          ['Contas / Fornecedores Pagos no Periodo', fmtMoeda(d.contasPagas)],
+          [{ content: 'TOTAL DE SAIDAS', styles: { fontStyle: 'bold', fillColor: [254, 226, 226] } },
+           { content: fmtMoeda(d.totalSaidas), styles: { fontStyle: 'bold', fillColor: [254, 226, 226] } }],
+          [{ content: 'SALDO LIQUIDO DO PERIODO (ENTRADAS - SAIDAS)', styles: { fontStyle: 'bold', fillColor: [241, 245, 249] } },
+           { content: fmtMoeda(d.saldoFinal), styles: { fontStyle: 'bold', fillColor: [241, 245, 249] } }]
+        ],
+        theme: 'grid',
+        headStyles: { fillColor: [220, 38, 38] },
+        styles: { fontSize: 9.5 }
+      });
+
+      if (d.pagosFiltrados.length > 0) {
+        const yDet = doc.lastAutoTable.finalY + 10;
+        doc.setFontSize(11);
+        doc.text('3. Detalhamento das Contas Pagas no Periodo', 14, yDet);
+
+        doc.autoTable({
+          startY: yDet + 3,
+          head: [['Data Pagto.', 'Credor / Fornecedor', 'Observacao', 'Forma', 'Valor']],
+          body: d.pagosFiltrados.map(p => [
+            fmtData(p.data_pagamento),
+            p.fornecedores?.nome || '-',
+            p.descricao || '-',
+            p.forma_pagamento || '-',
+            fmtMoeda(p.valor)
+          ]),
+          theme: 'striped',
+          headStyles: { fillColor: [51, 65, 85] },
+          styles: { fontSize: 8.5 }
+        });
+      }
+
+      doc.save(`relatorio-financeiro_${d.inicio}_a_${d.fim}.pdf`);
+    }
+
+    document.getElementById('form-fornecedor').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        nome: document.getElementById('forn-nome').value.trim().toUpperCase(),
+        categoria: document.getElementById('forn-categoria').value,
+        chave_pix: document.getElementById('forn-pix').value.trim(),
+        cnpj_cpf: document.getElementById('forn-doc').value.trim()
+      };
+      const { error } = await sb.from('fornecedores').insert([payload]);
+      if (error) return alert('Erro: ' + error.message);
+      e.target.reset();
+      carregarTudo();
+    });
+
+    function renderizarFornecedores() {
+      document.getElementById('tabela-fornecedores').innerHTML = listaFornecedores.map(f => `
+        <tr>
+          <td><strong>${f.nome}</strong></td>
+          <td>${f.categoria || '-'}</td>
+          <td>${f.chave_pix || '-'}</td>
+          <td>${f.cnpj_cpf || '-'}</td>
+        </tr>
+      `).join('');
+    }
+
+    document.getElementById('form-pagamento').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        fornecedor_id: document.getElementById('pag-fornecedor').value,
+        valor: parseFloat(document.getElementById('pag-valor').value),
+        data_vencimento: document.getElementById('pag-vencimento').value,
+        forma_pagamento: document.getElementById('pag-forma').value,
+        descricao: document.getElementById('pag-desc').value.trim(),
+        status: 'PENDENTE'
+      };
+      const { error } = await sb.from('pagamentos').insert([payload]);
+      if (error) return alert('Erro: ' + error.message);
+      document.getElementById('pag-valor').value = '';
+      document.getElementById('pag-desc').value = '';
+      carregarTudo();
+    });
+
+    function limparFiltrosPagamentos() {
+      document.getElementById('filtro-status').value = 'PENDENTES';
+      document.getElementById('filtro-fornecedor').value = '';
+      document.getElementById('filtro-data-venc').value = '';
+      document.getElementById('filtro-ordem-data').value = 'ASC';
+      renderizarPagamentos();
+    }
+
+    function renderizarPagamentos() {
+      const hoje = hojeISO();
+      const filtroStatus = document.getElementById('filtro-status').value;
+      const filtroForn = document.getElementById('filtro-fornecedor').value;
+      const filtroDataVenc = document.getElementById('filtro-data-venc').value;
+      const ordemData = document.getElementById('filtro-ordem-data').value;
+
+      const filtrados = listaPagamentos
+        .filter(p => {
+          if (filtroForn && p.fornecedor_id !== filtroForn) return false;
+          if (filtroDataVenc && p.data_vencimento !== filtroDataVenc) return false;
+          if (filtroStatus === 'PENDENTES') return p.status === 'PENDENTE';
+          if (filtroStatus === 'VENCIDOS') return p.status === 'PENDENTE' && p.data_vencimento < hoje;
+          if (filtroStatus === 'PAGO') return p.status === 'PAGO';
+          return true;
+        })
+        .sort((a, b) => {
+          const cmp = (a.data_vencimento || '').localeCompare(b.data_vencimento || '');
+          return ordemData === 'DESC' ? -cmp : cmp;
+        });
+
+      document.getElementById('tabela-pagamentos').innerHTML = filtrados.map(p => {
+        let badge = '';
+        if (p.status === 'PAGO') badge = `<span class="badge badge-pago">PAGO (${fmtData(p.data_pagamento)})</span>`;
+        else if (p.data_vencimento < hoje) badge = `<span class="badge badge-vencido">VENCIDO</span>`;
+        else if (p.data_vencimento === hoje) badge = `<span class="badge badge-hoje">VENCE HOJE</span>`;
+        else badge = `<span class="badge badge-prazo">A VENCER</span>`;
+
+        const btnPago = p.status === 'PENDENTE'
+          ? `<button class="btn-success btn-sm" onclick="darBaixa('${p.id}')">✓ Marcar como Pago</button>`
+          : '';
+
+        return `
+          <tr>
+            <td><strong>${fmtData(p.data_vencimento)}</strong></td>
+            <td>${badge}</td>
+            <td>${p.fornecedores?.nome || '-'}</td>
+            <td>${p.descricao || '-'}</td>
+            <td>${p.forma_pagamento || '-'}</td>
+            <td><strong>${fmtMoeda(p.valor)}</strong></td>
+            <td>
+              <div class="acoes-cell">
+                ${btnPago}
+                <button class="btn-danger btn-sm" onclick="excluirPagamento('${p.id}')">✕ Excluir</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function darBaixa(id) {
+      const { error } = await sb.from('pagamentos').update({ status: 'PAGO', data_pagamento: hojeISO() }).eq('id', id);
+      if (error) return alert('Erro: ' + error.message);
+      carregarTudo();
+    }
+
+    async function excluirPagamento(id) {
+      if (!confirm('Excluir este lançamento?')) return;
+      const { error } = await sb.from('pagamentos').delete().eq('id', id);
+      if (error) return alert('Erro: ' + error.message);
+      carregarTudo();
+    }
+
+    function renderizarCredores() {
+      const hoje = hojeISO();
+      const mapa = {};
+
+      listaPagamentos.filter(p => p.status === 'PENDENTE').forEach(p => {
+        const nome = p.fornecedores?.nome || 'Sem Fornecedor';
+        if (!mapa[nome]) mapa[nome] = { qtd: 0, qtdVenc: 0, valVenc: 0, valTotal: 0 };
+        const val = Number(p.valor);
+        mapa[nome].qtd += 1;
+        mapa[nome].valTotal += val;
+        if (p.data_vencimento < hoje) {
+          mapa[nome].qtdVenc += 1;
+          mapa[nome].valVenc += val;
+        }
+      });
+
+      const linhas = Object.entries(mapa).sort((a, b) => b[1].valTotal - a[1].valTotal);
+      document.getElementById('tabela-credores').innerHTML = linhas.map(([nome, info]) => `
+        <tr>
+          <td><strong>${nome}</strong></td>
+          <td>${info.qtd} título(s)</td>
+          <td>${info.qtdVenc > 0 ? `<span class="badge badge-vencido">${info.qtdVenc} vencido(s)</span>` : '0'}</td>
+          <td class="text-danger">${fmtMoeda(info.valVenc)}</td>
+          <td><strong>${fmtMoeda(info.valTotal)}</strong></td>
+        </tr>
+      `).join('');
+    }
+
+    document.getElementById('form-caixa').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msgEl = document.getElementById('op-caixa-msg');
+      msgEl.className = 'feedback-msg';
+      msgEl.textContent = 'Salvando fechamento...';
+
+      const payload = {
+        data_fechamento: document.getElementById('cx-data').value,
+        unidade: 'Matriz',
+        dinheiro: parseFloat(document.getElementById('cx-dinheiro').value || 0),
+        pix: parseFloat(document.getElementById('cx-pix').value || 0),
+        credito: parseFloat(document.getElementById('cx-credito').value || 0),
+        debito: parseFloat(document.getElementById('cx-debito').value || 0),
+        ifood: parseFloat(document.getElementById('cx-ifood').value || 0),
+        food99: parseFloat(document.getElementById('cx-food99').value || 0),
+        sangrias_saidas: parseFloat(document.getElementById('cx-sangrias').value || 0),
+        observacoes: document.getElementById('cx-obs').value.trim()
+      };
+
+      const { error } = await sb.from('fechamentos_caixa').insert([payload]);
+      if (error) {
+        msgEl.className = 'feedback-msg text-danger';
+        msgEl.textContent = 'Erro ao salvar: ' + error.message;
+        return;
+      }
+
+      e.target.reset();
+      document.getElementById('cx-data').value = hojeISO();
+      msgEl.className = 'feedback-msg text-success';
+      msgEl.textContent = '✓ Fechamento salvo com sucesso!';
+      setTimeout(() => { msgEl.textContent = ''; }, 3500);
+
+      if (usuarioRole === 'admin') carregarTudo();
+    });
+
+    function renderizarCaixa() {
+      document.getElementById('tabela-caixa').innerHTML = listaFechamentos.map(c => `
+        <tr>
+          <td><strong>${fmtData(c.data_fechamento)}</strong></td>
+          <td>${fmtMoeda(c.dinheiro)}</td>
+          <td>${fmtMoeda(c.pix)}</td>
+          <td>${fmtMoeda(c.credito)}</td>
+          <td>${fmtMoeda(c.debito)}</td>
+          <td>${fmtMoeda(c.ifood)}</td>
+          <td>${fmtMoeda(c.food99)}</td>
+          <td class="text-danger">- ${fmtMoeda(c.sangrias_saidas)}</td>
+          <td class="text-success"><strong>${fmtMoeda(c.total_liquido)}</strong></td>
+          <td>${c.observacoes || '-'}</td>
+          <td><button class="btn-danger btn-sm" onclick="excluirCaixa('${c.id}')">✕ Excluir</button></td>
+        </tr>
+      `).join('');
+    }
+
+    async function excluirCaixa(id) {
+      if (!confirm('Excluir este fechamento?')) return;
+      const { error } = await sb.from('fechamentos_caixa').delete().eq('id', id);
+      if (error) return alert('Erro: ' + error.message);
+      carregarTudo();
+    }
+
+    document.getElementById('form-funcionario').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        nome: document.getElementById('func-nome').value.trim().toUpperCase(),
+        cargo: document.getElementById('func-cargo').value.trim(),
+        unidade: 'Matriz'
+      };
+      const { error } = await sb.from('funcionarios').insert([payload]);
+      if (error) return alert('Erro: ' + error.message);
+      e.target.reset();
+      carregarTudo();
+    });
+
+    document.getElementById('form-assinada').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msgEl = document.getElementById('op-assinada-msg');
+      msgEl.className = 'feedback-msg';
+      msgEl.textContent = 'Lançando na conta assinada...';
+
+      const payload = {
+        funcionario_id: document.getElementById('ass-funcionario').value,
+        valor: parseFloat(document.getElementById('ass-valor').value),
+        data_lancamento: document.getElementById('ass-data').value,
+        descricao: document.getElementById('ass-desc').value.trim(),
+        zerado: false
+      };
+
+      const { error } = await sb.from('conta_assinada_lancamentos').insert([payload]);
+      if (error) {
+        msgEl.className = 'feedback-msg text-danger';
+        msgEl.textContent = 'Erro ao lançar: ' + error.message;
+        return;
+      }
+
+      document.getElementById('ass-valor').value = '';
+      document.getElementById('ass-desc').value = '';
+      msgEl.className = 'feedback-msg text-success';
+      msgEl.textContent = '✓ Valor lançado na conta assinada!';
+      setTimeout(() => { msgEl.textContent = ''; }, 3500);
+
+      if (usuarioRole === 'admin') carregarTudo();
+    });
+
+    function renderizarAssinada() {
+      const resumo = {};
+
+      listaFuncionarios.forEach(f => {
+        resumo[f.id] = {
+          id: f.id,
+          nome: f.nome,
+          qtd: 0,
+          total: 0
+        };
+      });
+
+      listaAssinada.forEach(item => {
+        const fid = item.funcionario_id;
+        if (!resumo[fid]) {
+          resumo[fid] = {
+            id: fid,
+            nome: item.funcionarios?.nome || 'Funcionário',
+            qtd: 0,
+            total: 0
+          };
+        }
+        resumo[fid].qtd += 1;
+        resumo[fid].total += Number(item.valor);
+      });
+
+      const linhasResumo = Object.values(resumo).sort((a, b) => b.total - a.total);
+      document.getElementById('tabela-resumo-assinada').innerHTML = linhasResumo.map(r => `
+        <tr>
+          <td><strong>${r.nome}</strong></td>
+          <td>${r.qtd} lançamento(s)</td>
+          <td class="${r.total > 0 ? 'text-danger' : 'text-success'}"><strong>${fmtMoeda(r.total)}</strong></td>
+          <td>
+            ${r.total > 0
+              ? `<button class="btn-warning btn-sm" onclick="resetarContaAssinada('${r.id}', '${r.nome.replace(/'/g, "\\'")}', ${r.total})">↺ Resetar Conta</button>`
+              : '<span style="color: var(--muted);">Zerada</span>'
+            }
+          </td>
+        </tr>
+      `).join('');
+
+      document.getElementById('tabela-extrato-assinada').innerHTML = listaAssinada.map(item => `
+        <tr>
+          <td>${fmtData(item.data_lancamento)}</td>
+          <td><strong>${item.funcionarios?.nome || '-'}</strong></td>
+          <td>${item.descricao || '-'}</td>
+          <td><strong>${fmtMoeda(item.valor)}</strong></td>
+          <td><button class="btn-danger btn-sm" onclick="excluirLancamentoAssinado('${item.id}')">✕ Excluir</button></td>
+        </tr>
+      `).join('');
+    }
+
+    async function resetarContaAssinada(funcionarioId, nomeFunc, totalAtual) {
+      if (!confirm(`Resetar a conta assinada de ${nomeFunc} no valor de ${fmtMoeda(totalAtual)}?`)) return;
+      const { error } = await sb
+        .from('conta_assinada_lancamentos')
+        .update({ zerado: true, zerado_em: new Date().toISOString() })
+        .eq('funcionario_id', funcionarioId)
+        .eq('zerado', false);
+
+      if (error) return alert('Erro ao resetar: ' + error.message);
+      carregarTudo();
+    }
+
+    async function excluirLancamentoAssinado(id) {
+      if (!confirm('Excluir este lançamento da conta assinada?')) return;
+      const { error } = await sb.from('conta_assinada_lancamentos').delete().eq('id', id);
+      if (error) return alert('Erro: ' + error.message);
+      carregarTudo();
+    }
+
+    function copiarResumoWhatsApp() {
+      const pendentes = listaPagamentos.filter(p => p.status === 'PENDENTE');
+      if (!pendentes.length) return alert('Não há pagamentos pendentes para exportar.');
+
+      const porDia = {};
+      let totalGeral = 0;
+
+      pendentes.forEach(p => {
+        const diaMes = fmtData(p.data_vencimento).slice(0, 5);
+        if (!porDia[diaMes]) porDia[diaMes] = [];
+        porDia[diaMes].push(`${p.fornecedores?.nome || 'CREDOR'}: ${fmtMoeda(p.valor)}`);
+        totalGeral += Number(p.valor);
+      });
+
+      let texto = `📋 *RELATÓRIO DE PAGAMENTOS PENDENTES*\n\n`;
+      for (const [dia, itens] of Object.entries(porDia)) {
+        texto += `📅 *${dia}* — ${itens.join(' | ')}\n\n`;
+      }
+      texto += `---\n🧮 *TOTAL PENDENTE:* *${fmtMoeda(totalGeral)}*`;
+
+      navigator.clipboard.writeText(texto).then(() => {
+        alert('Resumo copiado para a área de transferência!');
+      });
+    }
+
+    verificarSessao();
+  </script>
+</body>
+</html>
