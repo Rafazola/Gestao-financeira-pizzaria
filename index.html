@@ -118,7 +118,7 @@
     .tab-content.active { display: block; }
     .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
     .filters select, .filters input { width: auto; min-width: 170px; max-width: 240px; }
-    .feedback-msg { font-size: 0.88rem; margin-top: 8px; }
+    .feedback-msg { font-size: 0.9rem; margin-top: 10px; }
 
     .relatorio-grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 14px;
@@ -594,6 +594,13 @@
     const SUPABASE_KEY = 'sb_publishable_NN1K7C_Hasek7HsTryD3FA_4_xNkN9h';
     const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+    // =========================================================
+    // CONFIGURAÇÃO DO WHATSAPP AO REGISTRAR FECHAMENTO
+    // Formato: DDI + DDD + Número (somente dígitos). Deixe '' para desativar.
+    // =========================================================
+    const WHATSAPP_DESTINO = ''; // Ex: '5541999999999'
+
+    let usuarioEmailAtual = '';
     let usuarioRole = 'operador';
     let listaFornecedores = [];
     let listaPagamentos = [];
@@ -622,6 +629,8 @@
         return;
       }
 
+      usuarioEmailAtual = session.user.email || '';
+
       const { data: perfil } = await sb
         .from('perfis')
         .select('role')
@@ -632,7 +641,7 @@
 
       document.getElementById('login-screen').style.display = 'none';
       document.getElementById('app-screen').style.display = 'block';
-      document.getElementById('user-email-display').textContent = `Conectado como: ${session.user.email}`;
+      document.getElementById('user-email-display').textContent = `Conectado como: ${usuarioEmailAtual}`;
       document.getElementById('role-badge').textContent = usuarioRole.toUpperCase();
       document.getElementById('cx-data').value = hojeISO();
       document.getElementById('ass-data').value = hojeISO();
@@ -775,6 +784,7 @@
       document.getElementById('card-assinada').textContent = fmtMoeda(assinadaAberta);
     }
 
+    // RELATÓRIO POR PERÍODO & EXPORTAÇÃO PDF
     function gerarVisualizacaoRelatorio() {
       if (usuarioRole !== 'admin') return;
 
@@ -922,6 +932,7 @@
       doc.save(`relatorio-financeiro_${d.inicio}_a_${d.fim}.pdf`);
     }
 
+    // FORNECEDORES
     document.getElementById('form-fornecedor').addEventListener('submit', async (e) => {
       e.preventDefault();
       const payload = {
@@ -947,6 +958,7 @@
       `).join('');
     }
 
+    // PAGAMENTOS
     document.getElementById('form-pagamento').addEventListener('submit', async (e) => {
       e.preventDefault();
       const payload = {
@@ -1036,6 +1048,7 @@
       carregarTudo();
     }
 
+    // CREDORES
     function renderizarCredores() {
       const hoje = hojeISO();
       const mapa = {};
@@ -1064,6 +1077,38 @@
       `).join('');
     }
 
+    // =========================================================
+    // FECHAMENTO DE CAIXA + ENVIO VIA WHATSAPP
+    // =========================================================
+    function montarMensagemFechamento(payload, totalBruto, totalLiquido) {
+      return [
+        `🧾 *FECHAMENTO DE CAIXA - ${fmtData(payload.data_fechamento)}*`,
+        `👤 Operador: ${usuarioEmailAtual || 'Não identificado'}`,
+        ``,
+        `💵 Dinheiro: ${fmtMoeda(payload.dinheiro)}`,
+        `💠 Pix: ${fmtMoeda(payload.pix)}`,
+        `💳 Crédito: ${fmtMoeda(payload.credito)}`,
+        `💳 Débito: ${fmtMoeda(payload.debito)}`,
+        `🛵 iFood: ${fmtMoeda(payload.ifood)}`,
+        `🛵 99Food: ${fmtMoeda(payload.food99)}`,
+        ``,
+        `📥 *Total Bruto:* ${fmtMoeda(totalBruto)}`,
+        `📤 *Sangrias / Saídas:* - ${fmtMoeda(payload.sangrias_saidas)}`,
+        `✅ *TOTAL LÍQUIDO:* *${fmtMoeda(totalLiquido)}*`,
+        payload.observacoes ? `📝 Obs.: ${payload.observacoes}` : ''
+      ].filter(Boolean).join('\n');
+    }
+
+    function dispararWhatsAppFechamento(payload) {
+      if (!WHATSAPP_DESTINO) return '';
+      const totalBruto = payload.dinheiro + payload.pix + payload.credito + payload.debito + payload.ifood + payload.food99;
+      const totalLiquido = totalBruto - payload.sangrias_saidas;
+      const texto = montarMensagemFechamento(payload, totalBruto, totalLiquido);
+      const linkWhats = `https://wa.me/${WHATSAPP_DESTINO}?text=${encodeURIComponent(texto)}`;
+      window.open(linkWhats, '_blank');
+      return linkWhats;
+    }
+
     document.getElementById('form-caixa').addEventListener('submit', async (e) => {
       e.preventDefault();
       const msgEl = document.getElementById('op-caixa-msg');
@@ -1090,11 +1135,17 @@
         return;
       }
 
+      const linkWhats = dispararWhatsAppFechamento(payload);
+
       e.target.reset();
       document.getElementById('cx-data').value = hojeISO();
       msgEl.className = 'feedback-msg text-success';
-      msgEl.textContent = '✓ Fechamento salvo com sucesso!';
-      setTimeout(() => { msgEl.textContent = ''; }, 3500);
+
+      let htmlRetorno = `✓ Fechamento salvo com sucesso!`;
+      if (linkWhats) {
+        htmlRetorno += ` <a href="${linkWhats}" target="_blank" style="margin-left:8px; text-decoration:underline; font-weight:700; color:#15803d;">📲 Enviar no WhatsApp</a>`;
+      }
+      msgEl.innerHTML = htmlRetorno;
 
       if (usuarioRole === 'admin') carregarTudo();
     });
@@ -1124,6 +1175,7 @@
       carregarTudo();
     }
 
+    // FUNCIONÁRIOS & CONTA ASSINADA
     document.getElementById('form-funcionario').addEventListener('submit', async (e) => {
       e.preventDefault();
       const payload = {
@@ -1238,6 +1290,7 @@
       carregarTudo();
     }
 
+    // RESUMO WHATSAPP (CONTAS PENDENTES)
     function copiarResumoWhatsApp() {
       const pendentes = listaPagamentos.filter(p => p.status === 'PENDENTE');
       if (!pendentes.length) return alert('Não há pagamentos pendentes para exportar.');
