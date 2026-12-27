@@ -533,7 +533,7 @@
             <div>
               <div class="resumo-linha"><span>Contas Vencidas (em aberto):</span><strong id="rel-neg-vencido" class="text-danger">R$ 0,00</strong></div>
               <div class="resumo-linha"><span>Contas a Vencer (no prazo):</span><strong id="rel-neg-avencer" class="text-warning">R$ 0,00</strong></div>
-              <div class="resumo-linha"><span>Conta Assinada em Aberto:</span><strong id="rel-neg-assinada" class="text-danger">R$ 0,00</strong></div>
+              <div class="resumo-linha"><span>Conta Assinada do Leriel (em aberto):</span><strong id="rel-neg-assinada" class="text-danger">R$ 0,00</strong></div>
             </div>
             <div>
               <div class="resumo-linha"><span>Investimento / Conta do Leriel:</span><strong id="rel-neg-leriel" class="text-danger">R$ 0,00</strong></div>
@@ -1200,8 +1200,16 @@
           else aVencerAtual += Number(p.valor || 0);
         }
       });
+      const ehContaLeriel = (a) => {
+        const nome = (a.funcionarios?.nome || '').toLowerCase();
+        const desc = (a.descricao || '').toLowerCase();
+        return nome.includes('leriel') || desc.includes('leriel');
+      };
+
       listaAssinada.forEach(a => {
-        assinadaAtual += Number(a.valor || 0);
+        if (ehContaLeriel(a)) {
+          assinadaAtual += Number(a.valor || 0);
+        }
       });
 
       const aporteLeriel = Math.max(0, parseFloat(document.getElementById('rel-aporte-leriel')?.value || 0));
@@ -1376,7 +1384,7 @@
         body: [
           ['Contas Vencidas em Aberto (hoje)', fmtMoeda(d.vencidoAtual)],
           ['Contas a Vencer no Prazo', fmtMoeda(d.aVencerAtual)],
-          ['Conta Assinada em Aberto', fmtMoeda(d.assinadaAtual)],
+          ['Conta Assinada do Leriel (em aberto)', fmtMoeda(d.assinadaAtual)],
           ['Conta / Investimento do Leriel (Ingredientes)', fmtMoeda(d.aporteLeriel)],
           ['Resultado do Periodo (apos Leriel)', fmtMoeda(d.saldoAposLeriel)],
           [{ content: 'TOTAL NEGATIVADO ATUAL', styles: { fontStyle: 'bold', fillColor: [254, 226, 226], textColor: [220, 38, 38] } },
