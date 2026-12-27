@@ -87,6 +87,7 @@
       padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem;
       background: #fff; color: var(--text); width: 100%; min-height: 42px;
     }
+    input[readonly] { background: #f1f5f9; color: var(--muted); cursor: not-allowed; }
     input:focus, select:focus { outline: none; border-color: var(--primary); }
 
     button {
@@ -678,11 +679,35 @@
       const [y, m, d] = iso.split('-');
       return `${d}/${m}/${y}`;
     };
-    const hojeISO = () => new Date().toISOString().split('T')[0];
+    const hojeISO = () => {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    };
     const primeiroDiaMesISO = () => {
       const d = new Date();
-      return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().split('T')[0];
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      return `${y}-${m}-01`;
     };
+
+    function sincronizarDataCaixaPorPerfil() {
+      const cxData = document.getElementById('cx-data');
+      const hoje = hojeISO();
+      cxData.value = hoje;
+
+      if (usuarioRole === 'admin') {
+        cxData.readOnly = false;
+        cxData.removeAttribute('min');
+        cxData.removeAttribute('max');
+      } else {
+        cxData.readOnly = true;
+        cxData.min = hoje;
+        cxData.max = hoje;
+      }
+    }
 
     async function verificarSessao() {
       const { data: { session } } = await sb.auth.getSession();
@@ -706,7 +731,6 @@
       document.getElementById('app-screen').style.display = 'block';
       document.getElementById('user-email-display').textContent = `Conectado como: ${usuarioEmailAtual}`;
       document.getElementById('role-badge').textContent = usuarioRole.toUpperCase();
-      document.getElementById('cx-data').value = hojeISO();
       document.getElementById('ass-data').value = hojeISO();
       document.getElementById('rel-inicio').value = primeiroDiaMesISO();
       document.getElementById('rel-fim').value = hojeISO();
@@ -727,6 +751,7 @@
       document.querySelectorAll('.admin-only').forEach(el => {
         el.style.display = isAdmin ? '' : 'none';
       });
+      sincronizarDataCaixaPorPerfil();
     }
 
     document.getElementById('login-form').addEventListener('submit', async (e) => {
@@ -760,6 +785,10 @@
       if (btn) {
         btn.classList.add('active');
         btn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+      }
+
+      if (idAba === 'aba-caixa') {
+        sincronizarDataCaixaPorPerfil();
       }
 
       if (idAba === 'aba-relatorio' && usuarioRole === 'admin') {
@@ -847,9 +876,7 @@
       document.getElementById('card-assinada').textContent = fmtMoeda(assinadaAberta);
     }
 
-    // =========================================================
     // EDITAR FECHAMENTO DE CAIXA (ADMIN: DATA, VALORES E OBS)
-    // =========================================================
     function abrirModalEditarCaixa(id) {
       if (usuarioRole !== 'admin') return;
       const item = listaFechamentos.find(c => String(c.id) === String(id));
@@ -1207,9 +1234,7 @@
       `).join('');
     }
 
-    // =========================================================
     // FECHAMENTO DE CAIXA + ENVIO VIA WHATSAPP
-    // =========================================================
     function montarMensagemFechamento(payload, totalBruto, totalLiquido) {
       return [
         `🧾 *FECHAMENTO DE CAIXA - ${fmtData(payload.data_fechamento)}*`,
@@ -1245,8 +1270,11 @@
       msgEl.className = 'feedback-msg';
       msgEl.textContent = 'Salvando fechamento...';
 
+      const dataRelogio = hojeISO();
+      const dataEscolhida = document.getElementById('cx-data').value || dataRelogio;
+
       const payload = {
-        data_fechamento: document.getElementById('cx-data').value,
+        data_fechamento: usuarioRole === 'admin' ? dataEscolhida : dataRelogio,
         unidade: 'Matriz',
         dinheiro: parseFloat(document.getElementById('cx-dinheiro').value || 0),
         pix: parseFloat(document.getElementById('cx-pix').value || 0),
@@ -1268,7 +1296,7 @@
       const linkWhats = dispararWhatsAppFechamento(payload);
 
       e.target.reset();
-      document.getElementById('cx-data').value = hojeISO();
+      sincronizarDataCaixaPorPerfil();
       msgEl.className = 'feedback-msg text-success';
 
       let htmlRetorno = `✓ Fechamento salvo com sucesso!`;
