@@ -441,7 +441,7 @@
 
     <div id="aba-relatorio" class="tab-content admin-only">
       <div class="panel">
-        <h3>Resumo Financeiro Estruturado (Entradas, Saídas & Negativo)</h3>
+        <h3>Resumo Financeiro Estruturado (Entradas, Saídas, Leriel & Negativo)</h3>
         <div class="form-grid" style="max-width: 760px;">
           <div class="field">
             <label>Data Inicial</label>
@@ -484,7 +484,7 @@
 
         <div class="relatorio-grid">
           <div class="resumo-box">
-            <h4>📥 Entradas por Meio de Pagamento (% )</h4>
+            <h4>📥 Entradas por Meio de Pagamento (%)</h4>
             <div class="resumo-linha"><span>Dinheiro:</span><strong id="rel-dinheiro">R$ 0,00 (0%)</strong></div>
             <div class="resumo-linha"><span>Pix:</span><strong id="rel-pix">R$ 0,00 (0%)</strong></div>
             <div class="resumo-linha"><span>Cartão Crédito:</span><strong id="rel-credito">R$ 0,00 (0%)</strong></div>
@@ -523,19 +523,27 @@
 
         <div class="negativo-alerta">
           <h4>🚨 Posição Atual — Quanto Estamos Negativados no Momento</h4>
+          <div class="form-grid" style="max-width: 420px; margin-bottom: 10px;">
+            <div class="field" style="margin-bottom: 0;">
+              <label>Conta / Investimento do Leriel (Ingredientes - R$)</label>
+              <input type="number" step="0.01" inputmode="decimal" id="rel-aporte-leriel" value="0" oninput="salvarAporteLeriel()" />
+            </div>
+          </div>
           <div class="relatorio-grid" style="margin-top: 6px;">
             <div>
               <div class="resumo-linha"><span>Contas Vencidas (em aberto):</span><strong id="rel-neg-vencido" class="text-danger">R$ 0,00</strong></div>
               <div class="resumo-linha"><span>Contas a Vencer (no prazo):</span><strong id="rel-neg-avencer" class="text-warning">R$ 0,00</strong></div>
+              <div class="resumo-linha"><span>Conta Assinada em Aberto:</span><strong id="rel-neg-assinada" class="text-danger">R$ 0,00</strong></div>
             </div>
             <div>
-              <div class="resumo-linha"><span>Total de Dívidas em Aberto:</span><strong id="rel-neg-total-aberto" class="text-danger">R$ 0,00</strong></div>
-              <div class="resumo-linha"><span>Resultado Acumulado do Período:</span><strong id="rel-neg-periodo">R$ 0,00</strong></div>
+              <div class="resumo-linha"><span>Investimento / Conta do Leriel:</span><strong id="rel-neg-leriel" class="text-danger">R$ 0,00</strong></div>
+              <div class="resumo-linha"><span>Total de Dívidas + Leriel:</span><strong id="rel-neg-total-aberto" class="text-danger">R$ 0,00</strong></div>
+              <div class="resumo-linha"><span>Resultado do Período (após Leriel):</span><strong id="rel-neg-periodo">R$ 0,00</strong></div>
             </div>
           </div>
           <div class="resumo-total text-danger" style="font-size: 1.08rem;">
-            <span>TOTAL NEGATIVADO ATUAL (Dívidas em Aberto + Saldo Negativo do Período, se houver):</span>
-            <span id="rel-neg-geral">R$ 0,00</span>
+            <span>TOTAL NEGATIVADO ATUAL:</span>
+            <span id="rel-neg-geral">- R$ 0,00</span>
           </div>
         </div>
       </div>
@@ -726,6 +734,7 @@
     const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     const WHATSAPP_DESTINO = '4191593492';
+    const STORAGE_KEY_LERIEL = 'gestao_financeira_aporte_leriel';
 
     let usuarioEmailAtual = '';
     let usuarioRole = 'operador';
@@ -757,6 +766,21 @@
       const m = String(d.getMonth() + 1).padStart(2, '0');
       return `${y}-${m}-01`;
     };
+
+    function carregarAporteLeriel() {
+      const salvo = localStorage.getItem(STORAGE_KEY_LERIEL);
+      const input = document.getElementById('rel-aporte-leriel');
+      if (input && salvo !== null) {
+        input.value = salvo;
+      }
+    }
+
+    function salvarAporteLeriel() {
+      const input = document.getElementById('rel-aporte-leriel');
+      if (!input) return;
+      localStorage.setItem(STORAGE_KEY_LERIEL, input.value || '0');
+      gerarVisualizacaoRelatorio();
+    }
 
     function sincronizarDataCaixaPorPerfil() {
       const cxData = document.getElementById('cx-data');
@@ -793,7 +817,8 @@
         texto.includes('funcionário') ||
         texto.includes('funcionario') ||
         texto.includes('pró-labore') ||
-        texto.includes('pro-labore')
+        texto.includes('pro-labore') ||
+        texto.includes('vale')
       ) {
         return 'Funcionários';
       }
@@ -854,6 +879,7 @@
       document.getElementById('ass-data').value = hojeISO();
       document.getElementById('rel-inicio').value = primeiroDiaMesISO();
       document.getElementById('rel-fim').value = hojeISO();
+      carregarAporteLeriel();
 
       aplicarPermissoesUI();
 
@@ -1061,11 +1087,11 @@
       await carregarTudo();
     });
 
-    // =========================================================
     // RELATÓRIO FINANCEIRO COMPLETO + GRÁFICO DE PIZZA + PDF
-    // =========================================================
     function renderizarGraficoPizza(labels, valores, total) {
-      const ctx = document.getElementById('grafico-entradas-pizza').getContext('2d');
+      const canvas = document.getElementById('grafico-entradas-pizza');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
       if (graficoPizzaInstancia) {
         graficoPizzaInstancia.destroy();
       }
@@ -1166,20 +1192,24 @@
       const totalSaidas = sangrias + contasPagas;
       const saldoFinal = totalEntradas - totalSaidas;
 
-      // Posição atual de dívidas / negativo
       const hoje = hojeISO();
-      let vencidoAtual = 0, aVencerAtual = 0;
+      let vencidoAtual = 0, aVencerAtual = 0, assinadaAtual = 0;
       listaPagamentos.forEach(p => {
         if (p.status === 'PENDENTE') {
           if (p.data_vencimento < hoje) vencidoAtual += Number(p.valor || 0);
           else aVencerAtual += Number(p.valor || 0);
         }
       });
-      const dividasAbertasAtual = vencidoAtual + aVencerAtual;
-      const deficitPeriodo = saldoFinal < 0 ? Math.abs(saldoFinal) : 0;
+      listaAssinada.forEach(a => {
+        assinadaAtual += Number(a.valor || 0);
+      });
+
+      const aporteLeriel = Math.max(0, parseFloat(document.getElementById('rel-aporte-leriel')?.value || 0));
+      const dividasAbertasAtual = vencidoAtual + aVencerAtual + assinadaAtual + aporteLeriel;
+      const saldoAposLeriel = saldoFinal - aporteLeriel;
+      const deficitPeriodo = saldoAposLeriel < 0 ? Math.abs(saldoAposLeriel) : 0;
       const totalNegativadoAtual = dividasAbertasAtual + deficitPeriodo;
 
-      // Cards do topo do relatório
       document.getElementById('rel-card-entradas').textContent = fmtMoeda(totalEntradas);
       document.getElementById('rel-card-dias').textContent = `${diasPeriodo} dia(s) selecionado(s)`;
       document.getElementById('rel-media-semana').textContent = fmtMoeda(mediaPorSemana);
@@ -1190,7 +1220,6 @@
       cardSaldoEl.textContent = fmtMoeda(saldoFinal);
       cardSaldoEl.className = saldoFinal >= 0 ? 'text-success' : 'text-danger';
 
-      // Entradas por meio de pagamento com %
       document.getElementById('rel-dinheiro').textContent = `${fmtMoeda(dinheiro)} (${fmtPct(dinheiro, totalEntradas)})`;
       document.getElementById('rel-pix').textContent = `${fmtMoeda(pix)} (${fmtPct(pix, totalEntradas)})`;
       document.getElementById('rel-credito').textContent = `${fmtMoeda(credito)} (${fmtPct(credito, totalEntradas)})`;
@@ -1199,7 +1228,6 @@
       document.getElementById('rel-food99').textContent = `${fmtMoeda(food99)} (${fmtPct(food99, totalEntradas)})`;
       document.getElementById('rel-total-entradas').textContent = fmtMoeda(totalEntradas);
 
-      // Saídas por grupo
       document.getElementById('rel-sai-funcionarios').textContent = fmtMoeda(pagoFuncionarios);
       document.getElementById('rel-sai-fornecedores').textContent = fmtMoeda(pagoFornecedores);
       document.getElementById('rel-sai-contas').textContent = fmtMoeda(pagoContasAluguel);
@@ -1210,18 +1238,18 @@
       saldoEl.textContent = fmtMoeda(saldoFinal);
       saldoEl.className = saldoFinal >= 0 ? 'text-success' : 'text-danger';
 
-      // Posição negativada atual
       document.getElementById('rel-neg-vencido').textContent = fmtMoeda(vencidoAtual);
       document.getElementById('rel-neg-avencer').textContent = fmtMoeda(aVencerAtual);
+      document.getElementById('rel-neg-assinada').textContent = fmtMoeda(assinadaAtual);
+      document.getElementById('rel-neg-leriel').textContent = fmtMoeda(aporteLeriel);
       document.getElementById('rel-neg-total-aberto').textContent = fmtMoeda(dividasAbertasAtual);
 
       const negPeriodoEl = document.getElementById('rel-neg-periodo');
-      negPeriodoEl.textContent = fmtMoeda(saldoFinal);
-      negPeriodoEl.className = saldoFinal >= 0 ? 'text-success' : 'text-danger';
+      negPeriodoEl.textContent = fmtMoeda(saldoAposLeriel);
+      negPeriodoEl.className = saldoAposLeriel >= 0 ? 'text-success' : 'text-danger';
 
       document.getElementById('rel-neg-geral').textContent = `- ${fmtMoeda(totalNegativadoAtual)}`;
 
-      // Tabela detalhada
       document.getElementById('tabela-rel-saidas').innerHTML = pagosClassificados.length
         ? pagosClassificados.map(p => `
             <tr>
@@ -1235,7 +1263,6 @@
           `).join('')
         : '<tr><td colspan="6" style="color: var(--muted);">Nenhuma conta paga registrada neste período.</td></tr>';
 
-      // Gráfico de pizza
       renderizarGraficoPizza(
         ['Dinheiro', 'Pix', 'Crédito', 'Débito', 'iFood', '99Food'],
         [dinheiro, pix, credito, debito, ifood, food99],
@@ -1246,7 +1273,7 @@
         inicio, fim, diasPeriodo, semanasPeriodo, mediaPorSemana,
         dinheiro, pix, credito, debito, ifood, food99, totalEntradas,
         pagoFuncionarios, pagoFornecedores, pagoContasAluguel, sangrias, contasPagas, totalSaidas, saldoFinal,
-        vencidoAtual, aVencerAtual, dividasAbertasAtual, deficitPeriodo, totalNegativadoAtual,
+        vencidoAtual, aVencerAtual, assinadaAtual, aporteLeriel, dividasAbertasAtual, saldoAposLeriel, deficitPeriodo, totalNegativadoAtual,
         pagosClassificados
       };
     }
@@ -1260,16 +1287,14 @@
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF();
 
-      // Cabeçalho
       doc.setFillColor(30, 41, 59);
       doc.rect(0, 0, 210, 28, 'F');
       doc.setTextColor(255, 255, 255);
-      doc.setFontSize(14);
-      doc.text('RESUMO FINANCEIRO COMPLETO - ENTRADAS, SAIDAS E NEGATIVO', 14, 13);
-      doc.setFontSize(9.5);
+      doc.setFontSize(13.5);
+      doc.text('RESUMO FINANCEIRO COMPLETO - ENTRADAS, SAIDAS & NEGATIVO', 14, 13);
+      doc.setFontSize(9.2);
       doc.text(`Periodo: ${fmtData(d.inicio)} ate ${fmtData(d.fim)} (${d.diasPeriodo} dias / ${d.semanasPeriodo.toFixed(1)} sem.) | Emitido em: ${fmtData(hojeISO())}`, 14, 21);
 
-      // 1. Indicadores Principais
       doc.setTextColor(30, 41, 59);
       doc.setFontSize(11);
       doc.text('1. Resumo Geral do Periodo', 14, 37);
@@ -1289,7 +1314,6 @@
         styles: { fontSize: 9.2 }
       });
 
-      // 2. Entradas por meio de pagamento + gráfico de pizza
       const yEnt = doc.lastAutoTable.finalY + 8;
       doc.setFontSize(11);
       doc.text('2. Entradas por Meio de Pagamento e Grafico (%)', 14, yEnt);
@@ -1320,7 +1344,6 @@
         doc.addImage(imgData, 'PNG', 120, yEnt + 1, 76, 62);
       }
 
-      // 3. Saídas pagas por categoria
       const ySaidas = Math.max(doc.lastAutoTable.finalY, yEnt + 66) + 8;
       doc.setFontSize(11);
       doc.text('3. Saidas Pagas no Periodo (Funcionarios, Fornecedores, Contas & Aluguel)', 14, ySaidas);
@@ -1341,7 +1364,6 @@
         styles: { fontSize: 9.2 }
       });
 
-      // 4. Posição Negativada Atual
       const yNeg = doc.lastAutoTable.finalY + 8;
       doc.setFontSize(11);
       doc.setTextColor(220, 38, 38);
@@ -1354,8 +1376,9 @@
         body: [
           ['Contas Vencidas em Aberto (hoje)', fmtMoeda(d.vencidoAtual)],
           ['Contas a Vencer no Prazo', fmtMoeda(d.aVencerAtual)],
-          ['Total de Dividas em Aberto (Vencidas + A Vencer)', fmtMoeda(d.dividasAbertasAtual)],
-          ['Deficit do Periodo Selecionado (se saldo negativo)', fmtMoeda(d.deficitPeriodo)],
+          ['Conta Assinada em Aberto', fmtMoeda(d.assinadaAtual)],
+          ['Conta / Investimento do Leriel (Ingredientes)', fmtMoeda(d.aporteLeriel)],
+          ['Resultado do Periodo (apos Leriel)', fmtMoeda(d.saldoAposLeriel)],
           [{ content: 'TOTAL NEGATIVADO ATUAL', styles: { fontStyle: 'bold', fillColor: [254, 226, 226], textColor: [220, 38, 38] } },
            { content: `- ${fmtMoeda(d.totalNegativadoAtual)}`, styles: { fontStyle: 'bold', fillColor: [254, 226, 226], textColor: [220, 38, 38] } }]
         ],
@@ -1364,7 +1387,6 @@
         styles: { fontSize: 9.2 }
       });
 
-      // 5. Detalhamento de Contas Pagas
       if (d.pagosClassificados.length > 0) {
         doc.addPage();
         doc.setFontSize(12);
