@@ -242,6 +242,7 @@
       <button id="tab-btn-pagamentos" class="tab-btn admin-only" onclick="abrirAba('aba-pagamentos', this)">💸 Contas a Pagar</button>
       <button id="tab-btn-credores" class="tab-btn admin-only" onclick="abrirAba('aba-credores', this)">📊 Resumo por Credor</button>
       <button id="tab-btn-relatorio" class="tab-btn admin-only" onclick="abrirAba('aba-relatorio', this)">📈 Relatório (PDF)</button>
+      <button id="tab-btn-repasses" class="tab-btn admin-only" onclick="abrirAba('aba-repasses', this)">🗓️ Repasses Semanais</button>
       <button id="tab-btn-gestao-assinada" class="tab-btn admin-only" onclick="abrirAba('aba-gestao-assinada', this)">👥 Funcionários & Assinada</button>
       <button id="tab-btn-fornecedores" class="tab-btn admin-only" onclick="abrirAba('aba-fornecedores', this)">🏢 Fornecedores</button>
     </div>
@@ -673,6 +674,114 @@
         </div>
       </div>
     </div>
+
+    <div id="aba-repasses" class="tab-content admin-only">
+      <div class="panel">
+        <h3>🗓️ Lançar Repasses Semanais (Quarta-feira)</h3>
+        <form id="form-repasse" class="form-grid">
+          <div class="field">
+            <label>Mês de Referência</label>
+            <input type="month" id="rep-mes" required onchange="atualizarSemanasDoMes()" />
+          </div>
+          <div class="field">
+            <label>Semana do Mês</label>
+            <select id="rep-semana" required onchange="preencherDatasSemana()"></select>
+          </div>
+          <div class="field">
+            <label>Data Pagamento / Quarta</label>
+            <input type="date" id="rep-data" required />
+          </div>
+          <div class="field">
+            <label>99Food (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="rep-food99" value="0" />
+          </div>
+          <div class="field">
+            <label>iFood (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="rep-ifood" value="0" />
+          </div>
+          <div class="field">
+            <label>Crédito (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="rep-credito" value="0" />
+          </div>
+          <div class="field">
+            <label>Débito (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="rep-debito" value="0" />
+          </div>
+          <div class="field">
+            <label>Alelo (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="rep-alelo" value="0" />
+          </div>
+          <div class="field">
+            <label>Pluxee (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="rep-pluxee" value="0" />
+          </div>
+          <div class="field">
+            <label>Pix (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="rep-pix" value="0" />
+          </div>
+          <div class="field">
+            <label>Dinheiro (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="rep-dinheiro" value="0" />
+          </div>
+          <div class="field">
+            <label>Observações</label>
+            <input type="text" id="rep-obs" placeholder="Ex: CNPJs 67.576 e 59.080" />
+          </div>
+          <div class="field">
+            <button type="submit" class="btn-success">Salvar Repasse Semanal</button>
+          </div>
+        </form>
+        <div id="rep-msg" class="feedback-msg"></div>
+      </div>
+
+      <div class="panel">
+        <h3>📊 Conciliação Mensal por Semana (Entradas Reais − Saídas − Leriel)</h3>
+        <div class="filters">
+          <input type="month" id="rep-filtro-mes" onchange="renderizarRepasses()" />
+        </div>
+        <div class="cards-grid">
+          <div class="stat-card">
+            <span>ENTRADAS SEMANAIS (MÊS)</span>
+            <strong id="rep-card-entradas" class="text-success">R$ 0,00</strong>
+          </div>
+          <div class="stat-card">
+            <span>SAÍDAS PAGAS (MÊS)</span>
+            <strong id="rep-card-saidas" class="text-danger">R$ 0,00</strong>
+          </div>
+          <div class="stat-card">
+            <span>INVESTIMENTO LERIEL</span>
+            <strong id="rep-card-leriel" class="text-danger">R$ 0,00</strong>
+          </div>
+          <div class="stat-card">
+            <span>SALDO CONCILIADO (MÊS)</span>
+            <strong id="rep-card-saldo" class="text-primary">R$ 0,00</strong>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Semana</th>
+                <th>Data</th>
+                <th>99Food</th>
+                <th>iFood</th>
+                <th>Crédito</th>
+                <th>Débito</th>
+                <th>Alelo</th>
+                <th>Pluxee</th>
+                <th>Pix</th>
+                <th>Dinheiro</th>
+                <th>Total</th>
+                <th>Obs.</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-repasses"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
   </div>
 
   <!-- Modal: Editar Fechamento de Caixa (Admin) -->
@@ -743,6 +852,7 @@
     let listaFechamentos = [];
     let listaFuncionarios = [];
     let listaAssinada = [];
+    let listaRepasses = [];
     let dadosRelatorioAtual = null;
     let graficoPizzaInstancia = null;
 
@@ -879,6 +989,10 @@
       document.getElementById('ass-data').value = hojeISO();
       document.getElementById('rel-inicio').value = primeiroDiaMesISO();
       document.getElementById('rel-fim').value = hojeISO();
+      const mesAtual = hojeISO().slice(0, 7);
+      document.getElementById('rep-mes').value = mesAtual;
+      document.getElementById('rep-filtro-mes').value = mesAtual;
+      atualizarSemanasDoMes();
       carregarAporteLeriel();
 
       aplicarPermissoesUI();
@@ -912,7 +1026,167 @@
         msg.textContent = 'Erro ao entrar: ' + error.message;
       } else {
         msg.textContent = '';
-        verificarSessao();
+    
+    // REPASSES SEMANAIS (QUARTA-FEIRA) & CONCILIAÇÃO
+    function calcularSemanasDoMes(anoMes) {
+      if (!anoMes) return [];
+      const [ano, mes] = anoMes.split('-').map(Number);
+      const ultimoDia = new Date(ano, mes, 0).getDate();
+      const semanas = [];
+      let num = 1;
+      for (let dia = 1; dia <= ultimoDia; dia += 7) {
+        const fim = Math.min(ultimoDia, dia + 6);
+        const iniStr = `${ano}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+        const fimStr = `${ano}-${String(mes).padStart(2, '0')}-${String(fim).padStart(2, '0')}`;
+        // Encontra a quarta-feira dentro do intervalo da semana (ou o último dia do intervalo)
+        let quartaStr = fimStr;
+        for (let d = dia; d <= fim; d++) {
+          const dt = new Date(ano, mes - 1, d);
+          if (dt.getDay() === 3) {
+            quartaStr = `${ano}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            break;
+          }
+        }
+        semanas.push({
+          numero: num,
+          label: `Semana ${num} (${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')} a ${String(fim).padStart(2, '0')}/${String(mes).padStart(2, '0')})`,
+          dataSugerida: quartaStr
+        });
+        num++;
+      }
+      return semanas;
+    }
+
+    function atualizarSemanasDoMes() {
+      const mes = document.getElementById('rep-mes').value;
+      const sel = document.getElementById('rep-semana');
+      const semanas = calcularSemanasDoMes(mes);
+      sel.innerHTML = semanas.map(s =>
+        `<option value="${s.numero}" data-data="${s.dataSugerida}">${s.label}</option>`
+      ).join('');
+      preencherDatasSemana();
+    }
+
+    function preencherDatasSemana() {
+      const sel = document.getElementById('rep-semana');
+      const opt = sel.options[sel.selectedIndex];
+      if (opt && opt.dataset.data) {
+        document.getElementById('rep-data').value = opt.dataset.data;
+      }
+    }
+
+    document.getElementById('form-repasse').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msgEl = document.getElementById('rep-msg');
+      msgEl.className = 'feedback-msg';
+      msgEl.textContent = 'Salvando repasse semanal...';
+
+      const payload = {
+        mes_referencia: document.getElementById('rep-mes').value,
+        semana_numero: parseInt(document.getElementById('rep-semana').value, 10),
+        data_pagamento: document.getElementById('rep-data').value,
+        food99: parseFloat(document.getElementById('rep-food99').value || 0),
+        ifood: parseFloat(document.getElementById('rep-ifood').value || 0),
+        credito: parseFloat(document.getElementById('rep-credito').value || 0),
+        debito: parseFloat(document.getElementById('rep-debito').value || 0),
+        alelo: parseFloat(document.getElementById('rep-alelo').value || 0),
+        pluxee: parseFloat(document.getElementById('rep-pluxee').value || 0),
+        pix: parseFloat(document.getElementById('rep-pix').value || 0),
+        dinheiro: parseFloat(document.getElementById('rep-dinheiro').value || 0),
+        observacoes: document.getElementById('rep-obs').value.trim()
+      };
+
+      const { error } = await sb.from('repasses_semanais').insert([payload]);
+      if (error) {
+        msgEl.className = 'feedback-msg text-danger';
+        msgEl.textContent = 'Erro ao salvar: ' + error.message;
+        return;
+      }
+
+      ['rep-food99','rep-ifood','rep-credito','rep-debito','rep-alelo','rep-pluxee','rep-pix','rep-dinheiro'].forEach(id => {
+        document.getElementById(id).value = '0';
+      });
+      document.getElementById('rep-obs').value = '';
+      msgEl.className = 'feedback-msg text-success';
+      msgEl.textContent = '✓ Repasse semanal salvo!';
+      await carregarTudo();
+    });
+
+    function renderizarRepasses() {
+      const tbody = document.getElementById('tabela-repasses');
+      if (!tbody) return;
+      const mesFiltro = document.getElementById('rep-filtro-mes').value || hojeISO().slice(0, 7);
+      const semanas = calcularSemanasDoMes(mesFiltro);
+      const itensMes = listaRepasses.filter(r => r.mes_referencia === mesFiltro);
+
+      let totalEntradasMes = 0;
+      const rows = semanas.map(sem => {
+        const reg = itensMes.find(r => Number(r.semana_numero) === sem.numero);
+        if (!reg) {
+          return `
+            <tr style="color: var(--muted);">
+              <td><strong>${sem.label}</strong></td>
+              <td>${fmtData(sem.dataSugerida)}</td>
+              <td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td>
+              <td><strong>R$ 0,00</strong></td>
+              <td>Aguardando lançamento</td>
+              <td>-</td>
+            </tr>
+          `;
+        }
+        const total = Number(reg.food99||0) + Number(reg.ifood||0) + Number(reg.credito||0) +
+          Number(reg.debito||0) + Number(reg.alelo||0) + Number(reg.pluxee||0) +
+          Number(reg.pix||0) + Number(reg.dinheiro||0);
+        totalEntradasMes += total;
+        return `
+          <tr>
+            <td><strong>${sem.label}</strong></td>
+            <td>${fmtData(reg.data_pagamento)}</td>
+            <td>${fmtMoeda(reg.food99)}</td>
+            <td>${fmtMoeda(reg.ifood)}</td>
+            <td>${fmtMoeda(reg.credito)}</td>
+            <td>${fmtMoeda(reg.debito)}</td>
+            <td>${fmtMoeda(reg.alelo)}</td>
+            <td>${fmtMoeda(reg.pluxee)}</td>
+            <td>${fmtMoeda(reg.pix)}</td>
+            <td>${fmtMoeda(reg.dinheiro)}</td>
+            <td class="text-success"><strong>${fmtMoeda(total)}</strong></td>
+            <td>${reg.observacoes || '-'}</td>
+            <td><button class="btn-danger btn-sm" onclick="excluirRepasse('${reg.id}')">✕</button></td>
+          </tr>
+        `;
+      });
+
+      tbody.innerHTML = rows.join('');
+
+      const inicioMes = `${mesFiltro}-01`;
+      const [ano, mes] = mesFiltro.split('-').map(Number);
+      const ultimoDia = new Date(ano, mes, 0).getDate();
+      const fimMes = `${mesFiltro}-${String(ultimoDia).padStart(2, '0')}`;
+
+      const pagosMes = listaPagamentos.filter(p =>
+        p.status === 'PAGO' && p.data_pagamento && p.data_pagamento >= inicioMes && p.data_pagamento <= fimMes
+      );
+      const totalSaidasMes = pagosMes.reduce((acc, p) => acc + Number(p.valor || 0), 0);
+      const aporteLeriel = Math.max(0, parseFloat(document.getElementById('rel-aporte-leriel')?.value || 0));
+      const saldoConciliado = totalEntradasMes - totalSaidasMes - aporteLeriel;
+
+      document.getElementById('rep-card-entradas').textContent = fmtMoeda(totalEntradasMes);
+      document.getElementById('rep-card-saidas').textContent = fmtMoeda(totalSaidasMes);
+      document.getElementById('rep-card-leriel').textContent = fmtMoeda(aporteLeriel);
+      const elSaldo = document.getElementById('rep-card-saldo');
+      elSaldo.textContent = fmtMoeda(saldoConciliado);
+      elSaldo.className = saldoConciliado >= 0 ? 'text-success' : 'text-danger';
+    }
+
+    async function excluirRepasse(id) {
+      if (!confirm('Excluir este repasse semanal?')) return;
+      const { error } = await sb.from('repasses_semanais').delete().eq('id', id);
+      if (error) return alert('Erro: ' + error.message);
+      await carregarTudo();
+    }
+
+    verificarSessao();
       }
     });
 
@@ -964,12 +1238,13 @@
     async function carregarTudo() {
       if (usuarioRole !== 'admin') return;
 
-      const [resForn, resPag, resCx, resFunc, resAss] = await Promise.all([
+      const [resForn, resPag, resCx, resFunc, resAss, resRep] = await Promise.all([
         sb.from('fornecedores').select('*').order('nome', { ascending: true }),
         sb.from('pagamentos').select('*, fornecedores(nome, categoria)').order('data_vencimento', { ascending: true }),
         sb.from('fechamentos_caixa').select('*').order('data_fechamento', { ascending: false }),
         sb.from('funcionarios').select('*').order('nome', { ascending: true }),
-        sb.from('conta_assinada_lancamentos').select('*, funcionarios(nome)').eq('zerado', false).order('data_lancamento', { ascending: false })
+        sb.from('conta_assinada_lancamentos').select('*, funcionarios(nome)').eq('zerado', false).order('data_lancamento', { ascending: false }),
+        sb.from('repasses_semanais').select('*').order('data_pagamento', { ascending: false })
       ]);
 
       if (resForn.data) listaFornecedores = resForn.data;
@@ -977,6 +1252,7 @@
       if (resCx.data) listaFechamentos = resCx.data;
       if (resFunc.data) listaFuncionarios = resFunc.data;
       if (resAss.data) listaAssinada = resAss.data;
+      if (resRep.data) listaRepasses = resRep.data;
 
       atualizarSelects();
       renderizarFornecedores();
@@ -984,6 +1260,7 @@
       renderizarCredores();
       renderizarCaixa();
       renderizarAssinada();
+      renderizarRepasses();
       atualizarCards();
       gerarVisualizacaoRelatorio();
     }
