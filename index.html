@@ -134,6 +134,20 @@
     }
     .acoes-cell { display: flex; gap: 6px; align-items: center; }
 
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 1000;
+      overflow-y: auto;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      width: 100%; max-width: 680px; padding: 20px; box-shadow: 0 12px 32px rgba(0,0,0,0.18);
+      max-height: 92dvh; overflow-y: auto;
+    }
+    .modal-box h3 { font-size: 1.05rem; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+
     @media (max-width: 768px) {
       #app-screen { padding: 10px; }
       header { padding: 12px 14px; }
@@ -589,6 +603,59 @@
     </div>
   </div>
 
+  <!-- Modal: Editar Fechamento de Caixa (Admin) -->
+  <div id="modal-editar-caixa" class="modal-backdrop" onclick="fecharModalEditarCaixa()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <h3>Editar Fechamento de Caixa</h3>
+      <form id="form-editar-caixa">
+        <input type="hidden" id="edit-cx-id" />
+        <div class="form-grid">
+          <div class="field">
+            <label>Data</label>
+            <input type="date" id="edit-cx-data" required />
+          </div>
+          <div class="field">
+            <label>Dinheiro (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="edit-cx-dinheiro" value="0" />
+          </div>
+          <div class="field">
+            <label>Pix (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="edit-cx-pix" value="0" />
+          </div>
+          <div class="field">
+            <label>Cartão Crédito (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="edit-cx-credito" value="0" />
+          </div>
+          <div class="field">
+            <label>Cartão Débito (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="edit-cx-debito" value="0" />
+          </div>
+          <div class="field">
+            <label>iFood (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="edit-cx-ifood" value="0" />
+          </div>
+          <div class="field">
+            <label>99Food (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="edit-cx-food99" value="0" />
+          </div>
+          <div class="field">
+            <label>Sangrias / Saídas (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="edit-cx-sangrias" value="0" />
+          </div>
+          <div class="field" style="grid-column: 1 / -1;">
+            <label>Observações</label>
+            <input type="text" id="edit-cx-obs" placeholder="Diferenças, vales, etc." />
+          </div>
+        </div>
+        <div id="edit-cx-msg" class="feedback-msg text-danger"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" onclick="fecharModalEditarCaixa()">Cancelar</button>
+          <button type="submit" id="btn-salvar-edicao-caixa" class="btn-primary">Salvar Alterações</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
     const SUPABASE_URL = 'https://mfaizizaoydaeqpougmg.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_NN1K7C_Hasek7HsTryD3FA_4_xNkN9h';
@@ -779,6 +846,73 @@
       document.getElementById('card-pendente').textContent = fmtMoeda(vencido + aVencer);
       document.getElementById('card-assinada').textContent = fmtMoeda(assinadaAberta);
     }
+
+    // =========================================================
+    // EDITAR FECHAMENTO DE CAIXA (ADMIN: DATA, VALORES E OBS)
+    // =========================================================
+    function abrirModalEditarCaixa(id) {
+      if (usuarioRole !== 'admin') return;
+      const item = listaFechamentos.find(c => String(c.id) === String(id));
+      if (!item) return;
+
+      document.getElementById('edit-cx-id').value = item.id;
+      document.getElementById('edit-cx-data').value = item.data_fechamento || hojeISO();
+      document.getElementById('edit-cx-dinheiro').value = item.dinheiro ?? 0;
+      document.getElementById('edit-cx-pix').value = item.pix ?? 0;
+      document.getElementById('edit-cx-credito').value = item.credito ?? 0;
+      document.getElementById('edit-cx-debito').value = item.debito ?? 0;
+      document.getElementById('edit-cx-ifood').value = item.ifood ?? 0;
+      document.getElementById('edit-cx-food99').value = item.food99 ?? 0;
+      document.getElementById('edit-cx-sangrias').value = item.sangrias_saidas ?? 0;
+      document.getElementById('edit-cx-obs').value = item.observacoes || '';
+      document.getElementById('edit-cx-msg').textContent = '';
+
+      document.getElementById('modal-editar-caixa').classList.add('open');
+    }
+
+    function fecharModalEditarCaixa() {
+      document.getElementById('modal-editar-caixa').classList.remove('open');
+      document.getElementById('edit-cx-msg').textContent = '';
+    }
+
+    document.getElementById('form-editar-caixa').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (usuarioRole !== 'admin') return;
+
+      const id = document.getElementById('edit-cx-id').value;
+      const msgEl = document.getElementById('edit-cx-msg');
+      const btnSalvar = document.getElementById('btn-salvar-edicao-caixa');
+
+      const payload = {
+        data_fechamento: document.getElementById('edit-cx-data').value,
+        dinheiro: parseFloat(document.getElementById('edit-cx-dinheiro').value || 0),
+        pix: parseFloat(document.getElementById('edit-cx-pix').value || 0),
+        credito: parseFloat(document.getElementById('edit-cx-credito').value || 0),
+        debito: parseFloat(document.getElementById('edit-cx-debito').value || 0),
+        ifood: parseFloat(document.getElementById('edit-cx-ifood').value || 0),
+        food99: parseFloat(document.getElementById('edit-cx-food99').value || 0),
+        sangrias_saidas: parseFloat(document.getElementById('edit-cx-sangrias').value || 0),
+        observacoes: document.getElementById('edit-cx-obs').value.trim()
+      };
+
+      btnSalvar.disabled = true;
+      msgEl.textContent = 'Salvando alterações...';
+
+      const { error } = await sb
+        .from('fechamentos_caixa')
+        .update(payload)
+        .eq('id', id);
+
+      btnSalvar.disabled = false;
+
+      if (error) {
+        msgEl.textContent = 'Erro ao atualizar: ' + error.message;
+        return;
+      }
+
+      fecharModalEditarCaixa();
+      await carregarTudo();
+    });
 
     // RELATÓRIO POR PERÍODO & EXPORTAÇÃO PDF
     function gerarVisualizacaoRelatorio() {
@@ -1147,21 +1281,32 @@
     });
 
     function renderizarCaixa() {
-      document.getElementById('tabela-caixa').innerHTML = listaFechamentos.map(c => `
-        <tr>
-          <td><strong>${fmtData(c.data_fechamento)}</strong></td>
-          <td>${fmtMoeda(c.dinheiro)}</td>
-          <td>${fmtMoeda(c.pix)}</td>
-          <td>${fmtMoeda(c.credito)}</td>
-          <td>${fmtMoeda(c.debito)}</td>
-          <td>${fmtMoeda(c.ifood)}</td>
-          <td>${fmtMoeda(c.food99)}</td>
-          <td class="text-danger">- ${fmtMoeda(c.sangrias_saidas)}</td>
-          <td class="text-success"><strong>${fmtMoeda(c.total_liquido)}</strong></td>
-          <td>${c.observacoes || '-'}</td>
-          <td><button class="btn-danger btn-sm" onclick="excluirCaixa('${c.id}')">✕ Excluir</button></td>
-        </tr>
-      `).join('');
+      const isAdmin = usuarioRole === 'admin';
+      document.getElementById('tabela-caixa').innerHTML = listaFechamentos.map(c => {
+        const btnEditar = isAdmin
+          ? `<button class="btn-outline btn-sm" onclick="abrirModalEditarCaixa('${c.id}')">✎ Editar</button>`
+          : '';
+        return `
+          <tr>
+            <td><strong>${fmtData(c.data_fechamento)}</strong></td>
+            <td>${fmtMoeda(c.dinheiro)}</td>
+            <td>${fmtMoeda(c.pix)}</td>
+            <td>${fmtMoeda(c.credito)}</td>
+            <td>${fmtMoeda(c.debito)}</td>
+            <td>${fmtMoeda(c.ifood)}</td>
+            <td>${fmtMoeda(c.food99)}</td>
+            <td class="text-danger">- ${fmtMoeda(c.sangrias_saidas)}</td>
+            <td class="text-success"><strong>${fmtMoeda(c.total_liquido)}</strong></td>
+            <td>${c.observacoes || '-'}</td>
+            <td>
+              <div class="acoes-cell">
+                ${btnEditar}
+                <button class="btn-danger btn-sm" onclick="excluirCaixa('${c.id}')">✕ Excluir</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
     }
 
     async function excluirCaixa(id) {
@@ -1219,23 +1364,13 @@
       const resumo = {};
 
       listaFuncionarios.forEach(f => {
-        resumo[f.id] = {
-          id: f.id,
-          nome: f.nome,
-          qtd: 0,
-          total: 0
-        };
+        resumo[f.id] = { id: f.id, nome: f.nome, qtd: 0, total: 0 };
       });
 
       listaAssinada.forEach(item => {
         const fid = item.funcionario_id;
         if (!resumo[fid]) {
-          resumo[fid] = {
-            id: fid,
-            nome: item.funcionarios?.nome || 'Funcionário',
-            qtd: 0,
-            total: 0
-          };
+          resumo[fid] = { id: fid, nome: item.funcionarios?.nome || 'Funcionário', qtd: 0, total: 0 };
         }
         resumo[fid].qtd += 1;
         resumo[fid].total += Number(item.valor);
