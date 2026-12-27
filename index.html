@@ -492,6 +492,8 @@
             <div class="resumo-linha"><span>Cartão Débito:</span><strong id="rel-debito">R$ 0,00 (0%)</strong></div>
             <div class="resumo-linha"><span>iFood:</span><strong id="rel-ifood">R$ 0,00 (0%)</strong></div>
             <div class="resumo-linha"><span>99Food:</span><strong id="rel-food99">R$ 0,00 (0%)</strong></div>
+            <div class="resumo-linha"><span>Alelo:</span><strong id="rel-alelo">R$ 0,00 (0%)</strong></div>
+            <div class="resumo-linha"><span>Pluxee:</span><strong id="rel-pluxee">R$ 0,00 (0%)</strong></div>
             <div class="resumo-total text-success">
               <span>TOTAL DE ENTRADAS:</span>
               <span id="rel-total-entradas">R$ 0,00</span>
@@ -526,8 +528,8 @@
           <h4>🚨 Posição Atual — Quanto Estamos Negativados no Momento</h4>
           <div class="form-grid" style="max-width: 420px; margin-bottom: 10px;">
             <div class="field" style="margin-bottom: 0;">
-              <label>Conta / Investimento do Leriel (Ingredientes - R$)</label>
-              <input type="number" step="0.01" inputmode="decimal" id="rel-aporte-leriel" value="0" oninput="salvarAporteLeriel()" />
+              <label>Investimento / Conta Assinada do Leriel (a reembolsar - R$)</label>
+              <input type="number" step="0.01" inputmode="decimal" id="rel-aporte-leriel" value="0" readonly title="Preenchido automaticamente pela conta assinada em aberto do Leriel" />
             </div>
           </div>
           <div class="relatorio-grid" style="margin-top: 6px;">
@@ -1026,7 +1028,6 @@
         msg.textContent = 'Erro ao entrar: ' + error.message;
       } else {
         msg.textContent = '';
-    
       }
     });
 
@@ -1139,7 +1140,6 @@
       document.getElementById('card-assinada').textContent = fmtMoeda(assinadaAberta);
     }
 
-    // EDITAR FECHAMENTO DE CAIXA (ADMIN: DATA, VALORES E OBS)
     function abrirModalEditarCaixa(id) {
       if (usuarioRole !== 'admin') return;
       const item = listaFechamentos.find(c => String(c.id) === String(id));
@@ -1204,7 +1204,6 @@
       await carregarTudo();
     });
 
-    // RELATÓRIO FINANCEIRO COMPLETO + GRÁFICO DE PIZZA + PDF
     function renderizarGraficoPizza(labels, valores, total) {
       const canvas = document.getElementById('grafico-entradas-pizza');
       if (!canvas) return;
@@ -1214,7 +1213,7 @@
       }
 
       const dadosFiltrados = labels.map((label, i) => ({ label, valor: valores[i] })).filter(d => d.valor > 0);
-      const cores = ['#16a34a', '#06b6d4', '#2563eb', '#7c3aed', '#ea580c', '#eab308'];
+      const cores = ['#16a34a', '#06b6d4', '#2563eb', '#7c3aed', '#ea580c', '#eab308', '#ec4899', '#14b8a6'];
 
       if (dadosFiltrados.length === 0) {
         graficoPizzaInstancia = new Chart(ctx, {
@@ -1277,22 +1276,29 @@
       const semanasPeriodo = diasPeriodo / 7;
 
       const cxFiltrados = listaFechamentos.filter(c => c.data_fechamento >= inicio && c.data_fechamento <= fim);
+      const repassesFiltrados = listaRepasses.filter(r => r.data_pagamento >= inicio && r.data_pagamento <= fim);
       const pagosFiltrados = listaPagamentos.filter(p =>
         p.status === 'PAGO' && p.data_pagamento && p.data_pagamento >= inicio && p.data_pagamento <= fim
       );
 
-      let dinheiro = 0, pix = 0, credito = 0, debito = 0, ifood = 0, food99 = 0, sangrias = 0;
+      let dinheiro = 0, pix = 0, credito = 0, debito = 0, ifood = 0, food99 = 0, alelo = 0, pluxee = 0;
+      repassesFiltrados.forEach(r => {
+        dinheiro += Number(r.dinheiro || 0);
+        pix += Number(r.pix || 0);
+        credito += Number(r.credito || 0);
+        debito += Number(r.debito || 0);
+        ifood += Number(r.ifood || 0);
+        food99 += Number(r.food99 || 0);
+        alelo += Number(r.alelo || 0);
+        pluxee += Number(r.pluxee || 0);
+      });
+
+      let sangrias = 0;
       cxFiltrados.forEach(c => {
-        dinheiro += Number(c.dinheiro || 0);
-        pix += Number(c.pix || 0);
-        credito += Number(c.credito || 0);
-        debito += Number(c.debito || 0);
-        ifood += Number(c.ifood || 0);
-        food99 += Number(c.food99 || 0);
         sangrias += Number(c.sangrias_saidas || 0);
       });
 
-      const totalEntradas = dinheiro + pix + credito + debito + ifood + food99;
+      const totalEntradas = dinheiro + pix + credito + debito + ifood + food99 + alelo + pluxee;
       const mediaPorSemana = totalEntradas / semanasPeriodo;
 
       let pagoFuncionarios = 0, pagoFornecedores = 0, pagoContasAluguel = 0;
@@ -1329,10 +1335,13 @@
         }
       });
 
-      const aporteLeriel = Math.max(0, parseFloat(document.getElementById('rel-aporte-leriel')?.value || 0));
-      const dividasAbertasAtual = vencidoAtual + aVencerAtual + assinadaAtual + aporteLeriel;
-      // Considera o investimento do Leriel como saída/custo real do período para refletir
-      // que há gastos fora do caixa registrado e evitar saldo líquido positivo artificial.
+      const aporteLeriel = assinadaAtual;
+      const inputLeriel = document.getElementById('rel-aporte-leriel');
+      if (inputLeriel) {
+        inputLeriel.value = aporteLeriel.toFixed(2);
+        inputLeriel.readOnly = true;
+      }
+      const dividasAbertasAtual = vencidoAtual + aVencerAtual + assinadaAtual;
       const totalSaidasReais = totalSaidas + aporteLeriel;
       const saldoAposLeriel = totalEntradas - totalSaidasReais;
       const deficitPeriodo = saldoAposLeriel < 0 ? Math.abs(saldoAposLeriel) : 0;
@@ -1354,6 +1363,8 @@
       document.getElementById('rel-debito').textContent = `${fmtMoeda(debito)} (${fmtPct(debito, totalEntradas)})`;
       document.getElementById('rel-ifood').textContent = `${fmtMoeda(ifood)} (${fmtPct(ifood, totalEntradas)})`;
       document.getElementById('rel-food99').textContent = `${fmtMoeda(food99)} (${fmtPct(food99, totalEntradas)})`;
+      document.getElementById('rel-alelo').textContent = `${fmtMoeda(alelo)} (${fmtPct(alelo, totalEntradas)})`;
+      document.getElementById('rel-pluxee').textContent = `${fmtMoeda(pluxee)} (${fmtPct(pluxee, totalEntradas)})`;
       document.getElementById('rel-total-entradas').textContent = fmtMoeda(totalEntradas);
 
       document.getElementById('rel-sai-funcionarios').textContent = fmtMoeda(pagoFuncionarios);
@@ -1392,14 +1403,15 @@
         : '<tr><td colspan="6" style="color: var(--muted);">Nenhuma conta paga registrada neste período.</td></tr>';
 
       renderizarGraficoPizza(
-        ['Dinheiro', 'Pix', 'Crédito', 'Débito', 'iFood', '99Food'],
-        [dinheiro, pix, credito, debito, ifood, food99],
+        ['Dinheiro', 'Pix', 'Crédito', 'Débito', 'iFood', '99Food', 'Alelo', 'Pluxee'],
+        [dinheiro, pix, credito, debito, ifood, food99, alelo, pluxee],
         totalEntradas
       );
 
       dadosRelatorioAtual = {
         inicio, fim, diasPeriodo, semanasPeriodo, mediaPorSemana,
-        dinheiro, pix, credito, debito, ifood, food99, totalEntradas,
+        dinheiro, pix, credito, debito, ifood, food99, alelo, pluxee, totalEntradas,
+        repassesFiltrados,
         pagoFuncionarios, pagoFornecedores, pagoContasAluguel, sangrias, contasPagas, totalSaidas, saldoFinal,
         vencidoAtual, aVencerAtual, assinadaAtual, aporteLeriel, dividasAbertasAtual, saldoAposLeriel, deficitPeriodo, totalNegativadoAtual,
         pagosClassificados
@@ -1419,7 +1431,7 @@
       doc.rect(0, 0, 210, 28, 'F');
       doc.setTextColor(255, 255, 255);
       doc.setFontSize(13.5);
-      doc.text('RESUMO FINANCEIRO COMPLETO - ENTRADAS, SAIDAS & NEGATIVO', 14, 13);
+      doc.text('RESUMO FINANCEIRO - REPASSES SEMANAIS, SAIDAS & NEGATIVO', 14, 13);
       doc.setFontSize(9.2);
       doc.text(`Periodo: ${fmtData(d.inicio)} ate ${fmtData(d.fim)} (${d.diasPeriodo} dias / ${d.semanasPeriodo.toFixed(1)} sem.) | Emitido em: ${fmtData(hojeISO())}`, 14, 21);
 
@@ -1444,7 +1456,7 @@
 
       const yEnt = doc.lastAutoTable.finalY + 8;
       doc.setFontSize(11);
-      doc.text('2. Entradas por Meio de Pagamento e Grafico (%)', 14, yEnt);
+      doc.text('2. Entradas por Repasses Semanais e Grafico (%)', 14, yEnt);
 
       doc.autoTable({
         startY: yEnt + 3,
@@ -1457,6 +1469,8 @@
           ['Cartao Debito', fmtMoeda(d.debito), fmtPct(d.debito, d.totalEntradas)],
           ['iFood', fmtMoeda(d.ifood), fmtPct(d.ifood, d.totalEntradas)],
           ['99Food', fmtMoeda(d.food99), fmtPct(d.food99, d.totalEntradas)],
+          ['Alelo', fmtMoeda(d.alelo), fmtPct(d.alelo, d.totalEntradas)],
+          ['Pluxee', fmtMoeda(d.pluxee), fmtPct(d.pluxee, d.totalEntradas)],
           [{ content: 'TOTAL ENTRADAS', styles: { fontStyle: 'bold', fillColor: [220, 252, 231] } },
            { content: fmtMoeda(d.totalEntradas), styles: { fontStyle: 'bold', fillColor: [220, 252, 231] } },
            { content: '100,0%', styles: { fontStyle: 'bold', fillColor: [220, 252, 231] } }]
@@ -1505,8 +1519,7 @@
         body: [
           ['Contas Vencidas em Aberto (hoje)', fmtMoeda(d.vencidoAtual)],
           ['Contas a Vencer no Prazo', fmtMoeda(d.aVencerAtual)],
-          ['Conta Assinada do Leriel (em aberto)', fmtMoeda(d.assinadaAtual)],
-          ['Conta / Investimento do Leriel (Ingredientes)', fmtMoeda(d.aporteLeriel)],
+          ['Conta Assinada / Investimento do Leriel (a reembolsar)', fmtMoeda(d.assinadaAtual)],
           ['Resultado do Periodo (apos Leriel)', fmtMoeda(d.saldoAposLeriel)],
           [{ content: 'TOTAL NEGATIVADO ATUAL', styles: { fontStyle: 'bold', fillColor: [254, 226, 226], textColor: [220, 38, 38] } },
            { content: `- ${fmtMoeda(d.totalNegativadoAtual)}`, styles: { fontStyle: 'bold', fillColor: [254, 226, 226], textColor: [220, 38, 38] } }]
@@ -1538,10 +1551,41 @@
         });
       }
 
+      if (d.repassesFiltrados && d.repassesFiltrados.length > 0) {
+        doc.addPage();
+        doc.setFontSize(12);
+        doc.text('Repasses Semanais Considerados no Periodo', 14, 18);
+
+        doc.autoTable({
+          startY: 22,
+          head: [['Mes', 'Sem.', 'Data', '99Food', 'iFood', 'Cred.', 'Deb.', 'Alelo', 'Pluxee', 'Pix', 'Din.', 'Total']],
+          body: d.repassesFiltrados.map(r => {
+            const tot = Number(r.food99||0)+Number(r.ifood||0)+Number(r.credito||0)+Number(r.debito||0)+
+                        Number(r.alelo||0)+Number(r.pluxee||0)+Number(r.pix||0)+Number(r.dinheiro||0);
+            return [
+              r.mes_referencia,
+              `S${r.semana_numero}`,
+              fmtData(r.data_pagamento),
+              fmtMoeda(r.food99),
+              fmtMoeda(r.ifood),
+              fmtMoeda(r.credito),
+              fmtMoeda(r.debito),
+              fmtMoeda(r.alelo),
+              fmtMoeda(r.pluxee),
+              fmtMoeda(r.pix),
+              fmtMoeda(r.dinheiro),
+              fmtMoeda(tot)
+            ];
+          }),
+          theme: 'striped',
+          headStyles: { fillColor: [22, 163, 74] },
+          styles: { fontSize: 7.5 }
+        });
+      }
+
       doc.save(`resumo-financeiro_${d.inicio}_a_${d.fim}.pdf`);
     }
 
-    // FORNECEDORES
     document.getElementById('form-fornecedor').addEventListener('submit', async (e) => {
       e.preventDefault();
       const payload = {
@@ -1567,7 +1611,6 @@
       `).join('');
     }
 
-    // PAGAMENTOS
     document.getElementById('form-pagamento').addEventListener('submit', async (e) => {
       e.preventDefault();
       const payload = {
@@ -1657,7 +1700,6 @@
       carregarTudo();
     }
 
-    // CREDORES
     function renderizarCredores() {
       const hoje = hojeISO();
       const mapa = {};
@@ -1686,7 +1728,6 @@
       `).join('');
     }
 
-    // FECHAMENTO DE CAIXA + ENVIO VIA WHATSAPP
     function montarMensagemFechamento(payload, totalBruto, totalLiquido) {
       return [
         `🧾 *FECHAMENTO DE CAIXA - ${fmtData(payload.data_fechamento)}*`,
@@ -1796,7 +1837,6 @@
       carregarTudo();
     }
 
-    // FUNCIONÁRIOS & CONTA ASSINADA
     document.getElementById('form-funcionario').addEventListener('submit', async (e) => {
       e.preventDefault();
       const payload = {
@@ -1901,7 +1941,6 @@
       carregarTudo();
     }
 
-    // RESUMO WHATSAPP (CONTAS PENDENTES)
     function copiarResumoWhatsApp() {
       const pendentes = listaPagamentos.filter(p => p.status === 'PENDENTE');
       if (!pendentes.length) return alert('Não há pagamentos pendentes para exportar.');
@@ -1927,7 +1966,6 @@
       });
     }
 
-    // REPASSES SEMANAIS (QUARTA-FEIRA) & CONCILIAÇÃO
     function calcularSemanasDoMes(anoMes) {
       if (!anoMes) return [];
       const [ano, mes] = anoMes.split('-').map(Number);
@@ -1936,9 +1974,7 @@
       let num = 1;
       for (let dia = 1; dia <= ultimoDia; dia += 7) {
         const fim = Math.min(ultimoDia, dia + 6);
-        const iniStr = `${ano}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
         const fimStr = `${ano}-${String(mes).padStart(2, '0')}-${String(fim).padStart(2, '0')}`;
-        // Encontra a quarta-feira dentro do intervalo da semana (ou o último dia do intervalo)
         let quartaStr = fimStr;
         for (let d = dia; d <= fim; d++) {
           const dt = new Date(ano, mes - 1, d);
@@ -2068,7 +2104,13 @@
         p.status === 'PAGO' && p.data_pagamento && p.data_pagamento >= inicioMes && p.data_pagamento <= fimMes
       );
       const totalSaidasMes = pagosMes.reduce((acc, p) => acc + Number(p.valor || 0), 0);
-      const aporteLeriel = Math.max(0, parseFloat(document.getElementById('rel-aporte-leriel')?.value || 0));
+      const aporteLeriel = listaAssinada
+        .filter(a => {
+          const nome = (a.funcionarios?.nome || '').toLowerCase();
+          const desc = (a.descricao || '').toLowerCase();
+          return nome.includes('leriel') || desc.includes('leriel');
+        })
+        .reduce((acc, a) => acc + Number(a.valor || 0), 0);
       const saldoConciliado = totalEntradasMes - totalSaidasMes - aporteLeriel;
 
       document.getElementById('rep-card-entradas').textContent = fmtMoeda(totalEntradasMes);
