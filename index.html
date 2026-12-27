@@ -478,7 +478,7 @@
           <div class="stat-card">
             <span>SALDO LÍQUIDO DO PERÍODO</span>
             <strong id="rel-card-saldo" class="text-primary">R$ 0,00</strong>
-            <small>Entradas − Saídas</small>
+            <small>Entradas − (Saídas + Leriel)</small>
           </div>
         </div>
 
@@ -538,7 +538,7 @@
             <div>
               <div class="resumo-linha"><span>Investimento / Conta do Leriel:</span><strong id="rel-neg-leriel" class="text-danger">R$ 0,00</strong></div>
               <div class="resumo-linha"><span>Total de Dívidas + Leriel:</span><strong id="rel-neg-total-aberto" class="text-danger">R$ 0,00</strong></div>
-              <div class="resumo-linha"><span>Resultado do Período (após Leriel):</span><strong id="rel-neg-periodo">R$ 0,00</strong></div>
+              <div class="resumo-linha"><span>Resultado Real do Período (Entradas − Saídas − Leriel):</span><strong id="rel-neg-periodo">R$ 0,00</strong></div>
             </div>
           </div>
           <div class="resumo-total text-danger" style="font-size: 1.08rem;">
@@ -1214,7 +1214,10 @@
 
       const aporteLeriel = Math.max(0, parseFloat(document.getElementById('rel-aporte-leriel')?.value || 0));
       const dividasAbertasAtual = vencidoAtual + aVencerAtual + assinadaAtual + aporteLeriel;
-      const saldoAposLeriel = saldoFinal - aporteLeriel;
+      // Considera o investimento do Leriel como saída/custo real do período para refletir
+      // que há gastos fora do caixa registrado e evitar saldo líquido positivo artificial.
+      const totalSaidasReais = totalSaidas + aporteLeriel;
+      const saldoAposLeriel = totalEntradas - totalSaidasReais;
       const deficitPeriodo = saldoAposLeriel < 0 ? Math.abs(saldoAposLeriel) : 0;
       const totalNegativadoAtual = dividasAbertasAtual + deficitPeriodo;
 
@@ -1225,8 +1228,8 @@
       document.getElementById('rel-card-saidas').textContent = fmtMoeda(totalSaidas);
 
       const cardSaldoEl = document.getElementById('rel-card-saldo');
-      cardSaldoEl.textContent = fmtMoeda(saldoFinal);
-      cardSaldoEl.className = saldoFinal >= 0 ? 'text-success' : 'text-danger';
+      cardSaldoEl.textContent = fmtMoeda(saldoAposLeriel);
+      cardSaldoEl.className = saldoAposLeriel >= 0 ? 'text-success' : 'text-danger';
 
       document.getElementById('rel-dinheiro').textContent = `${fmtMoeda(dinheiro)} (${fmtPct(dinheiro, totalEntradas)})`;
       document.getElementById('rel-pix').textContent = `${fmtMoeda(pix)} (${fmtPct(pix, totalEntradas)})`;
@@ -1243,8 +1246,8 @@
       document.getElementById('rel-total-saidas').textContent = fmtMoeda(totalSaidas);
 
       const saldoEl = document.getElementById('rel-saldo-final');
-      saldoEl.textContent = fmtMoeda(saldoFinal);
-      saldoEl.className = saldoFinal >= 0 ? 'text-success' : 'text-danger';
+      saldoEl.textContent = fmtMoeda(saldoAposLeriel);
+      saldoEl.className = saldoAposLeriel >= 0 ? 'text-success' : 'text-danger';
 
       document.getElementById('rel-neg-vencido').textContent = fmtMoeda(vencidoAtual);
       document.getElementById('rel-neg-avencer').textContent = fmtMoeda(aVencerAtual);
@@ -1364,8 +1367,9 @@
           ['Fornecedores (Insumos / Embalagens / Outros)', fmtMoeda(d.pagoFornecedores)],
           ['Contas Fixas & Aluguel', fmtMoeda(d.pagoContasAluguel)],
           ['Sangrias / Saidas de Caixa', fmtMoeda(d.sangrias)],
-          [{ content: 'TOTAL DE SAIDAS PAGAS', styles: { fontStyle: 'bold', fillColor: [254, 226, 226] } },
-           { content: fmtMoeda(d.totalSaidas), styles: { fontStyle: 'bold', fillColor: [254, 226, 226] } }]
+          ['Conta / Investimento do Leriel (Ingredientes)', fmtMoeda(d.aporteLeriel)],
+          [{ content: 'TOTAL DE SAIDAS (INCL. LERIEL)', styles: { fontStyle: 'bold', fillColor: [254, 226, 226] } },
+           { content: fmtMoeda(d.totalSaidas + d.aporteLeriel), styles: { fontStyle: 'bold', fillColor: [254, 226, 226] } }]
         ],
         theme: 'grid',
         headStyles: { fillColor: [220, 38, 38] },
