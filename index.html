@@ -10,6 +10,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -68,6 +69,7 @@
     }
     .stat-card span { font-size: 0.78rem; color: var(--muted); font-weight: 700; display: block; }
     .stat-card strong { font-size: 1.35rem; margin-top: 6px; display: block; }
+    .stat-card small { font-size: 0.78rem; color: var(--muted); display: block; margin-top: 4px; }
     .text-danger { color: var(--danger); }
     .text-warning { color: var(--warning); }
     .text-success { color: var(--success); }
@@ -122,7 +124,7 @@
     .feedback-msg { font-size: 0.9rem; margin-top: 10px; }
 
     .relatorio-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 14px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-top: 14px;
     }
     .resumo-box {
       border: 1px solid var(--border); border-radius: 10px; padding: 14px; background: #f8fafc;
@@ -133,7 +135,15 @@
       display: flex; justify-content: space-between; gap: 8px; padding-top: 10px; margin-top: 8px;
       border-top: 2px solid var(--border); font-weight: 700; font-size: 0.98rem;
     }
+    .chart-box {
+      position: relative; width: 100%; max-width: 340px; height: 280px; margin: 0 auto;
+    }
     .acoes-cell { display: flex; gap: 6px; align-items: center; }
+
+    .negativo-alerta {
+      background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 14px; margin-top: 14px;
+    }
+    .negativo-alerta h4 { color: var(--danger); margin-bottom: 8px; font-size: 0.98rem; }
 
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
@@ -431,7 +441,7 @@
 
     <div id="aba-relatorio" class="tab-content admin-only">
       <div class="panel">
-        <h3>Relatório Financeiro por Período (Entradas x Saídas)</h3>
+        <h3>Resumo Financeiro Estruturado (Entradas, Saídas & Negativo)</h3>
         <div class="form-grid" style="max-width: 760px;">
           <div class="field">
             <label>Data Inicial</label>
@@ -445,19 +455,42 @@
             <button type="button" class="btn-primary" onclick="gerarVisualizacaoRelatorio()">🔍 Filtrar Período</button>
           </div>
           <div class="field">
-            <button type="button" class="btn-danger" onclick="baixarRelatorioPDF()">📄 Baixar PDF</button>
+            <button type="button" class="btn-danger" onclick="baixarRelatorioPDF()">📄 Baixar PDF Completo</button>
+          </div>
+        </div>
+
+        <div class="cards-grid" style="margin-top: 16px;">
+          <div class="stat-card">
+            <span>TOTAL DE ENTRADAS (PERÍODO)</span>
+            <strong id="rel-card-entradas" class="text-success">R$ 0,00</strong>
+            <small id="rel-card-dias">0 dia(s) selecionado(s)</small>
+          </div>
+          <div class="stat-card">
+            <span>MÉDIA POR SEMANA</span>
+            <strong id="rel-media-semana" class="text-primary">R$ 0,00</strong>
+            <small id="rel-card-semanas">0,0 semana(s)</small>
+          </div>
+          <div class="stat-card">
+            <span>TOTAL PAGO NO PERÍODO</span>
+            <strong id="rel-card-saidas" class="text-danger">R$ 0,00</strong>
+            <small>Contas pagas + Sangrias</small>
+          </div>
+          <div class="stat-card">
+            <span>SALDO LÍQUIDO DO PERÍODO</span>
+            <strong id="rel-card-saldo" class="text-primary">R$ 0,00</strong>
+            <small>Entradas − Saídas</small>
           </div>
         </div>
 
         <div class="relatorio-grid">
           <div class="resumo-box">
-            <h4>📥 Entradas por Meio de Pagamento</h4>
-            <div class="resumo-linha"><span>Dinheiro:</span><strong id="rel-dinheiro">R$ 0,00</strong></div>
-            <div class="resumo-linha"><span>Pix:</span><strong id="rel-pix">R$ 0,00</strong></div>
-            <div class="resumo-linha"><span>Cartão Crédito:</span><strong id="rel-credito">R$ 0,00</strong></div>
-            <div class="resumo-linha"><span>Cartão Débito:</span><strong id="rel-debito">R$ 0,00</strong></div>
-            <div class="resumo-linha"><span>iFood:</span><strong id="rel-ifood">R$ 0,00</strong></div>
-            <div class="resumo-linha"><span>99Food:</span><strong id="rel-food99">R$ 0,00</strong></div>
+            <h4>📥 Entradas por Meio de Pagamento (% )</h4>
+            <div class="resumo-linha"><span>Dinheiro:</span><strong id="rel-dinheiro">R$ 0,00 (0%)</strong></div>
+            <div class="resumo-linha"><span>Pix:</span><strong id="rel-pix">R$ 0,00 (0%)</strong></div>
+            <div class="resumo-linha"><span>Cartão Crédito:</span><strong id="rel-credito">R$ 0,00 (0%)</strong></div>
+            <div class="resumo-linha"><span>Cartão Débito:</span><strong id="rel-debito">R$ 0,00 (0%)</strong></div>
+            <div class="resumo-linha"><span>iFood:</span><strong id="rel-ifood">R$ 0,00 (0%)</strong></div>
+            <div class="resumo-linha"><span>99Food:</span><strong id="rel-food99">R$ 0,00 (0%)</strong></div>
             <div class="resumo-total text-success">
               <span>TOTAL DE ENTRADAS:</span>
               <span id="rel-total-entradas">R$ 0,00</span>
@@ -465,17 +498,44 @@
           </div>
 
           <div class="resumo-box">
-            <h4>📤 Saídas & Resultado do Período</h4>
+            <h4>🥧 Gráfico de Pizza — Meios de Entrada</h4>
+            <div class="chart-box">
+              <canvas id="grafico-entradas-pizza"></canvas>
+            </div>
+          </div>
+
+          <div class="resumo-box">
+            <h4>📤 Saídas Pagas no Período (por Grupo)</h4>
+            <div class="resumo-linha"><span>Funcionários (Salários/Diárias/Vales):</span><strong id="rel-sai-funcionarios" class="text-danger">R$ 0,00</strong></div>
+            <div class="resumo-linha"><span>Fornecedores (Insumos/Embalagens/Outros):</span><strong id="rel-sai-fornecedores" class="text-danger">R$ 0,00</strong></div>
+            <div class="resumo-linha"><span>Contas Fixas & Aluguel:</span><strong id="rel-sai-contas" class="text-danger">R$ 0,00</strong></div>
             <div class="resumo-linha"><span>Sangrias / Saídas de Caixa:</span><strong id="rel-sangrias" class="text-danger">R$ 0,00</strong></div>
-            <div class="resumo-linha"><span>Contas / Boletos Pagos:</span><strong id="rel-contas-pagas" class="text-danger">R$ 0,00</strong></div>
             <div class="resumo-total text-danger">
               <span>TOTAL DE SAÍDAS:</span>
               <span id="rel-total-saidas">R$ 0,00</span>
             </div>
-            <div class="resumo-total" style="margin-top: 14px; font-size: 1.04rem;">
+            <div class="resumo-total" style="margin-top: 12px; font-size: 1.04rem;">
               <span>SALDO LÍQUIDO:</span>
               <span id="rel-saldo-final" class="text-primary">R$ 0,00</span>
             </div>
+          </div>
+        </div>
+
+        <div class="negativo-alerta">
+          <h4>🚨 Posição Atual — Quanto Estamos Negativados no Momento</h4>
+          <div class="relatorio-grid" style="margin-top: 6px;">
+            <div>
+              <div class="resumo-linha"><span>Contas Vencidas (em aberto):</span><strong id="rel-neg-vencido" class="text-danger">R$ 0,00</strong></div>
+              <div class="resumo-linha"><span>Contas a Vencer (no prazo):</span><strong id="rel-neg-avencer" class="text-warning">R$ 0,00</strong></div>
+            </div>
+            <div>
+              <div class="resumo-linha"><span>Total de Dívidas em Aberto:</span><strong id="rel-neg-total-aberto" class="text-danger">R$ 0,00</strong></div>
+              <div class="resumo-linha"><span>Resultado Acumulado do Período:</span><strong id="rel-neg-periodo">R$ 0,00</strong></div>
+            </div>
+          </div>
+          <div class="resumo-total text-danger" style="font-size: 1.08rem;">
+            <span>TOTAL NEGATIVADO ATUAL (Dívidas em Aberto + Saldo Negativo do Período, se houver):</span>
+            <span id="rel-neg-geral">R$ 0,00</span>
           </div>
         </div>
       </div>
@@ -487,6 +547,7 @@
             <thead>
               <tr>
                 <th>Data Pagto.</th>
+                <th>Grupo</th>
                 <th>Credor</th>
                 <th>Observação</th>
                 <th>Forma</th>
@@ -566,6 +627,8 @@
             <select id="forn-categoria">
               <option value="Insumos">Insumos</option>
               <option value="Embalagens">Embalagens</option>
+              <option value="Funcionários">Funcionários (Salários/Diárias)</option>
+              <option value="Aluguel">Aluguel</option>
               <option value="Contas Fixas">Contas Fixas</option>
               <option value="Serviços / Sistemas">Serviços / Sistemas</option>
               <option value="Outros">Outros</option>
@@ -672,8 +735,10 @@
     let listaFuncionarios = [];
     let listaAssinada = [];
     let dadosRelatorioAtual = null;
+    let graficoPizzaInstancia = null;
 
     const fmtMoeda = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const fmtPct = (v, total) => total > 0 ? `${((v / total) * 100).toFixed(1).replace('.', ',')}%` : '0,0%';
     const fmtData = (iso) => {
       if (!iso) return '-';
       const [y, m, d] = iso.split('-');
@@ -707,6 +772,61 @@
         cxData.min = hoje;
         cxData.max = hoje;
       }
+    }
+
+    function classificarSaida(pagamento) {
+      const cat = (pagamento.fornecedores?.categoria || '').toLowerCase();
+      const nome = (pagamento.fornecedores?.nome || '').toLowerCase();
+      const desc = (pagamento.descricao || '').toLowerCase();
+      const texto = `${cat} ${nome} ${desc}`;
+
+      if (
+        cat.includes('funcion') ||
+        cat.includes('salár') ||
+        cat.includes('salar') ||
+        texto.includes('salário') ||
+        texto.includes('salario') ||
+        texto.includes('folha') ||
+        texto.includes('diária') ||
+        texto.includes('diaria') ||
+        texto.includes('motoboy') ||
+        texto.includes('funcionário') ||
+        texto.includes('funcionario') ||
+        texto.includes('pró-labore') ||
+        texto.includes('pro-labore')
+      ) {
+        return 'Funcionários';
+      }
+
+      if (
+        cat.includes('aluguel') ||
+        cat.includes('fixa') ||
+        cat.includes('serviço') ||
+        cat.includes('servico') ||
+        cat.includes('sistema') ||
+        texto.includes('aluguel') ||
+        texto.includes('energia') ||
+        texto.includes('copel') ||
+        texto.includes('sanepar') ||
+        texto.includes('água') ||
+        texto.includes('agua') ||
+        texto.includes('luz') ||
+        texto.includes('internet') ||
+        texto.includes('gás') ||
+        texto.includes('gas') ||
+        texto.includes('condomínio') ||
+        texto.includes('condominio') ||
+        texto.includes('iptu') ||
+        texto.includes('contador') ||
+        texto.includes('contabil') ||
+        texto.includes('sistema') ||
+        texto.includes('das') ||
+        texto.includes('imposto')
+      ) {
+        return 'Contas & Aluguel';
+      }
+
+      return 'Fornecedores';
     }
 
     async function verificarSessao() {
@@ -820,7 +940,7 @@
 
       const [resForn, resPag, resCx, resFunc, resAss] = await Promise.all([
         sb.from('fornecedores').select('*').order('nome', { ascending: true }),
-        sb.from('pagamentos').select('*, fornecedores(nome)').order('data_vencimento', { ascending: true }),
+        sb.from('pagamentos').select('*, fornecedores(nome, categoria)').order('data_vencimento', { ascending: true }),
         sb.from('fechamentos_caixa').select('*').order('data_fechamento', { ascending: false }),
         sb.from('funcionarios').select('*').order('nome', { ascending: true }),
         sb.from('conta_assinada_lancamentos').select('*, funcionarios(nome)').eq('zerado', false).order('data_lancamento', { ascending: false })
@@ -941,13 +1061,77 @@
       await carregarTudo();
     });
 
-    // RELATÓRIO POR PERÍODO & EXPORTAÇÃO PDF
+    // =========================================================
+    // RELATÓRIO FINANCEIRO COMPLETO + GRÁFICO DE PIZZA + PDF
+    // =========================================================
+    function renderizarGraficoPizza(labels, valores, total) {
+      const ctx = document.getElementById('grafico-entradas-pizza').getContext('2d');
+      if (graficoPizzaInstancia) {
+        graficoPizzaInstancia.destroy();
+      }
+
+      const dadosFiltrados = labels.map((label, i) => ({ label, valor: valores[i] })).filter(d => d.valor > 0);
+      const cores = ['#16a34a', '#06b6d4', '#2563eb', '#7c3aed', '#ea580c', '#eab308'];
+
+      if (dadosFiltrados.length === 0) {
+        graficoPizzaInstancia = new Chart(ctx, {
+          type: 'pie',
+          data: {
+            labels: ['Sem entradas no período'],
+            datasets: [{ data: [1], backgroundColor: ['#cbd5e1'] }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            plugins: { legend: { position: 'bottom' } }
+          }
+        });
+        return;
+      }
+
+      graficoPizzaInstancia = new Chart(ctx, {
+        type: 'pie',
+        data: {
+          labels: dadosFiltrados.map(d => `${d.label} (${fmtPct(d.valor, total)})`),
+          datasets: [{
+            data: dadosFiltrados.map(d => d.valor),
+            backgroundColor: cores.slice(0, dadosFiltrados.length),
+            borderColor: '#ffffff',
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 12, font: { size: 11 } }
+            },
+            tooltip: {
+              callbacks: {
+                label: (item) => `${fmtMoeda(item.raw)} (${fmtPct(item.raw, total)})`
+              }
+            }
+          }
+        }
+      });
+    }
+
     function gerarVisualizacaoRelatorio() {
       if (usuarioRole !== 'admin') return;
 
       const inicio = document.getElementById('rel-inicio').value;
       const fim = document.getElementById('rel-fim').value;
       if (!inicio || !fim) return;
+
+      const dtIni = new Date(inicio + 'T00:00:00');
+      const dtFim = new Date(fim + 'T00:00:00');
+      const diffMs = Math.max(0, dtFim - dtIni);
+      const diasPeriodo = Math.max(1, Math.floor(diffMs / 86400000) + 1);
+      const semanasPeriodo = diasPeriodo / 7;
 
       const cxFiltrados = listaFechamentos.filter(c => c.data_fechamento >= inicio && c.data_fechamento <= fim);
       const pagosFiltrados = listaPagamentos.filter(p =>
@@ -966,43 +1150,104 @@
       });
 
       const totalEntradas = dinheiro + pix + credito + debito + ifood + food99;
-      const contasPagas = pagosFiltrados.reduce((acc, p) => acc + Number(p.valor || 0), 0);
+      const mediaPorSemana = totalEntradas / semanasPeriodo;
+
+      let pagoFuncionarios = 0, pagoFornecedores = 0, pagoContasAluguel = 0;
+      const pagosClassificados = pagosFiltrados.map(p => {
+        const grupo = classificarSaida(p);
+        const val = Number(p.valor || 0);
+        if (grupo === 'Funcionários') pagoFuncionarios += val;
+        else if (grupo === 'Contas & Aluguel') pagoContasAluguel += val;
+        else pagoFornecedores += val;
+        return { ...p, grupo };
+      });
+
+      const contasPagas = pagoFuncionarios + pagoFornecedores + pagoContasAluguel;
       const totalSaidas = sangrias + contasPagas;
       const saldoFinal = totalEntradas - totalSaidas;
 
-      document.getElementById('rel-dinheiro').textContent = fmtMoeda(dinheiro);
-      document.getElementById('rel-pix').textContent = fmtMoeda(pix);
-      document.getElementById('rel-credito').textContent = fmtMoeda(credito);
-      document.getElementById('rel-debito').textContent = fmtMoeda(debito);
-      document.getElementById('rel-ifood').textContent = fmtMoeda(ifood);
-      document.getElementById('rel-food99').textContent = fmtMoeda(food99);
+      // Posição atual de dívidas / negativo
+      const hoje = hojeISO();
+      let vencidoAtual = 0, aVencerAtual = 0;
+      listaPagamentos.forEach(p => {
+        if (p.status === 'PENDENTE') {
+          if (p.data_vencimento < hoje) vencidoAtual += Number(p.valor || 0);
+          else aVencerAtual += Number(p.valor || 0);
+        }
+      });
+      const dividasAbertasAtual = vencidoAtual + aVencerAtual;
+      const deficitPeriodo = saldoFinal < 0 ? Math.abs(saldoFinal) : 0;
+      const totalNegativadoAtual = dividasAbertasAtual + deficitPeriodo;
+
+      // Cards do topo do relatório
+      document.getElementById('rel-card-entradas').textContent = fmtMoeda(totalEntradas);
+      document.getElementById('rel-card-dias').textContent = `${diasPeriodo} dia(s) selecionado(s)`;
+      document.getElementById('rel-media-semana').textContent = fmtMoeda(mediaPorSemana);
+      document.getElementById('rel-card-semanas').textContent = `${semanasPeriodo.toFixed(1).replace('.', ',')} semana(s)`;
+      document.getElementById('rel-card-saidas').textContent = fmtMoeda(totalSaidas);
+
+      const cardSaldoEl = document.getElementById('rel-card-saldo');
+      cardSaldoEl.textContent = fmtMoeda(saldoFinal);
+      cardSaldoEl.className = saldoFinal >= 0 ? 'text-success' : 'text-danger';
+
+      // Entradas por meio de pagamento com %
+      document.getElementById('rel-dinheiro').textContent = `${fmtMoeda(dinheiro)} (${fmtPct(dinheiro, totalEntradas)})`;
+      document.getElementById('rel-pix').textContent = `${fmtMoeda(pix)} (${fmtPct(pix, totalEntradas)})`;
+      document.getElementById('rel-credito').textContent = `${fmtMoeda(credito)} (${fmtPct(credito, totalEntradas)})`;
+      document.getElementById('rel-debito').textContent = `${fmtMoeda(debito)} (${fmtPct(debito, totalEntradas)})`;
+      document.getElementById('rel-ifood').textContent = `${fmtMoeda(ifood)} (${fmtPct(ifood, totalEntradas)})`;
+      document.getElementById('rel-food99').textContent = `${fmtMoeda(food99)} (${fmtPct(food99, totalEntradas)})`;
       document.getElementById('rel-total-entradas').textContent = fmtMoeda(totalEntradas);
 
+      // Saídas por grupo
+      document.getElementById('rel-sai-funcionarios').textContent = fmtMoeda(pagoFuncionarios);
+      document.getElementById('rel-sai-fornecedores').textContent = fmtMoeda(pagoFornecedores);
+      document.getElementById('rel-sai-contas').textContent = fmtMoeda(pagoContasAluguel);
       document.getElementById('rel-sangrias').textContent = fmtMoeda(sangrias);
-      document.getElementById('rel-contas-pagas').textContent = fmtMoeda(contasPagas);
       document.getElementById('rel-total-saidas').textContent = fmtMoeda(totalSaidas);
 
       const saldoEl = document.getElementById('rel-saldo-final');
       saldoEl.textContent = fmtMoeda(saldoFinal);
       saldoEl.className = saldoFinal >= 0 ? 'text-success' : 'text-danger';
 
-      document.getElementById('tabela-rel-saidas').innerHTML = pagosFiltrados.length
-        ? pagosFiltrados.map(p => `
+      // Posição negativada atual
+      document.getElementById('rel-neg-vencido').textContent = fmtMoeda(vencidoAtual);
+      document.getElementById('rel-neg-avencer').textContent = fmtMoeda(aVencerAtual);
+      document.getElementById('rel-neg-total-aberto').textContent = fmtMoeda(dividasAbertasAtual);
+
+      const negPeriodoEl = document.getElementById('rel-neg-periodo');
+      negPeriodoEl.textContent = fmtMoeda(saldoFinal);
+      negPeriodoEl.className = saldoFinal >= 0 ? 'text-success' : 'text-danger';
+
+      document.getElementById('rel-neg-geral').textContent = `- ${fmtMoeda(totalNegativadoAtual)}`;
+
+      // Tabela detalhada
+      document.getElementById('tabela-rel-saidas').innerHTML = pagosClassificados.length
+        ? pagosClassificados.map(p => `
             <tr>
               <td>${fmtData(p.data_pagamento)}</td>
+              <td><span class="badge badge-prazo">${p.grupo}</span></td>
               <td><strong>${p.fornecedores?.nome || '-'}</strong></td>
               <td>${p.descricao || '-'}</td>
               <td>${p.forma_pagamento || '-'}</td>
               <td class="text-danger"><strong>${fmtMoeda(p.valor)}</strong></td>
             </tr>
           `).join('')
-        : '<tr><td colspan="5" style="color: var(--muted);">Nenhuma conta paga registrada neste período.</td></tr>';
+        : '<tr><td colspan="6" style="color: var(--muted);">Nenhuma conta paga registrada neste período.</td></tr>';
+
+      // Gráfico de pizza
+      renderizarGraficoPizza(
+        ['Dinheiro', 'Pix', 'Crédito', 'Débito', 'iFood', '99Food'],
+        [dinheiro, pix, credito, debito, ifood, food99],
+        totalEntradas
+      );
 
       dadosRelatorioAtual = {
-        inicio, fim,
+        inicio, fim, diasPeriodo, semanasPeriodo, mediaPorSemana,
         dinheiro, pix, credito, debito, ifood, food99, totalEntradas,
-        sangrias, contasPagas, totalSaidas, saldoFinal,
-        cxFiltrados, pagosFiltrados
+        pagoFuncionarios, pagoFornecedores, pagoContasAluguel, sangrias, contasPagas, totalSaidas, saldoFinal,
+        vencidoAtual, aVencerAtual, dividasAbertasAtual, deficitPeriodo, totalNegativadoAtual,
+        pagosClassificados
       };
     }
 
@@ -1015,66 +1260,122 @@
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF();
 
+      // Cabeçalho
       doc.setFillColor(30, 41, 59);
       doc.rect(0, 0, 210, 28, 'F');
       doc.setTextColor(255, 255, 255);
-      doc.setFontSize(15);
-      doc.text('RELATORIO FINANCEIRO - ENTRADAS E SAIDAS', 14, 13);
-      doc.setFontSize(10);
-      doc.text(`Periodo: ${fmtData(d.inicio)} ate ${fmtData(d.fim)}   |   Emitido em: ${fmtData(hojeISO())}`, 14, 21);
+      doc.setFontSize(14);
+      doc.text('RESUMO FINANCEIRO COMPLETO - ENTRADAS, SAIDAS E NEGATIVO', 14, 13);
+      doc.setFontSize(9.5);
+      doc.text(`Periodo: ${fmtData(d.inicio)} ate ${fmtData(d.fim)} (${d.diasPeriodo} dias / ${d.semanasPeriodo.toFixed(1)} sem.) | Emitido em: ${fmtData(hojeISO())}`, 14, 21);
 
+      // 1. Indicadores Principais
       doc.setTextColor(30, 41, 59);
       doc.setFontSize(11);
-      doc.text('1. Resumo de Entradas por Meio de Pagamento', 14, 38);
+      doc.text('1. Resumo Geral do Periodo', 14, 37);
 
       doc.autoTable({
-        startY: 41,
-        head: [['Meio de Pagamento', 'Valor Acumulado']],
+        startY: 40,
+        head: [['Indicador', 'Valor']],
         body: [
-          ['Dinheiro', fmtMoeda(d.dinheiro)],
-          ['Pix', fmtMoeda(d.pix)],
-          ['Cartao de Credito', fmtMoeda(d.credito)],
-          ['Cartao de Debito', fmtMoeda(d.debito)],
-          ['iFood', fmtMoeda(d.ifood)],
-          ['99Food', fmtMoeda(d.food99)],
-          [{ content: 'TOTAL DE ENTRADAS', styles: { fontStyle: 'bold', fillColor: [220, 252, 231] } },
-           { content: fmtMoeda(d.totalEntradas), styles: { fontStyle: 'bold', fillColor: [220, 252, 231] } }]
+          ['Total de Entradas no Periodo', fmtMoeda(d.totalEntradas)],
+          ['Media de Entradas por Semana', fmtMoeda(d.mediaPorSemana)],
+          ['Total de Saidas Pagas no Periodo (Contas + Sangrias)', fmtMoeda(d.totalSaidas)],
+          [{ content: 'SALDO LIQUIDO DO PERIODO (ENTRADAS - SAIDAS)', styles: { fontStyle: 'bold', fillColor: d.saldoFinal >= 0 ? [220, 252, 231] : [254, 226, 226] } },
+           { content: fmtMoeda(d.saldoFinal), styles: { fontStyle: 'bold', fillColor: d.saldoFinal >= 0 ? [220, 252, 231] : [254, 226, 226] } }]
+        ],
+        theme: 'grid',
+        headStyles: { fillColor: [30, 41, 59] },
+        styles: { fontSize: 9.2 }
+      });
+
+      // 2. Entradas por meio de pagamento + gráfico de pizza
+      const yEnt = doc.lastAutoTable.finalY + 8;
+      doc.setFontSize(11);
+      doc.text('2. Entradas por Meio de Pagamento e Grafico (%)', 14, yEnt);
+
+      doc.autoTable({
+        startY: yEnt + 3,
+        margin: { right: 95 },
+        head: [['Meio de Pagamento', 'Valor', '%']],
+        body: [
+          ['Dinheiro', fmtMoeda(d.dinheiro), fmtPct(d.dinheiro, d.totalEntradas)],
+          ['Pix', fmtMoeda(d.pix), fmtPct(d.pix, d.totalEntradas)],
+          ['Cartao Credito', fmtMoeda(d.credito), fmtPct(d.credito, d.totalEntradas)],
+          ['Cartao Debito', fmtMoeda(d.debito), fmtPct(d.debito, d.totalEntradas)],
+          ['iFood', fmtMoeda(d.ifood), fmtPct(d.ifood, d.totalEntradas)],
+          ['99Food', fmtMoeda(d.food99), fmtPct(d.food99, d.totalEntradas)],
+          [{ content: 'TOTAL ENTRADAS', styles: { fontStyle: 'bold', fillColor: [220, 252, 231] } },
+           { content: fmtMoeda(d.totalEntradas), styles: { fontStyle: 'bold', fillColor: [220, 252, 231] } },
+           { content: '100,0%', styles: { fontStyle: 'bold', fillColor: [220, 252, 231] } }]
         ],
         theme: 'grid',
         headStyles: { fillColor: [37, 99, 235] },
-        styles: { fontSize: 9.5 }
+        styles: { fontSize: 8.8 }
       });
 
-      const ySaidas = doc.lastAutoTable.finalY + 10;
+      const canvas = document.getElementById('grafico-entradas-pizza');
+      if (canvas) {
+        const imgData = canvas.toDataURL('image/png', 1.0);
+        doc.addImage(imgData, 'PNG', 120, yEnt + 1, 76, 62);
+      }
+
+      // 3. Saídas pagas por categoria
+      const ySaidas = Math.max(doc.lastAutoTable.finalY, yEnt + 66) + 8;
       doc.setFontSize(11);
-      doc.text('2. Resumo de Saidas e Saldo Liquido', 14, ySaidas);
+      doc.text('3. Saidas Pagas no Periodo (Funcionarios, Fornecedores, Contas & Aluguel)', 14, ySaidas);
 
       doc.autoTable({
         startY: ySaidas + 3,
-        head: [['Categoria', 'Valor']],
+        head: [['Grupo de Saida', 'Valor Pago']],
         body: [
+          ['Funcionarios (Salarios / Diarias / Vales)', fmtMoeda(d.pagoFuncionarios)],
+          ['Fornecedores (Insumos / Embalagens / Outros)', fmtMoeda(d.pagoFornecedores)],
+          ['Contas Fixas & Aluguel', fmtMoeda(d.pagoContasAluguel)],
           ['Sangrias / Saidas de Caixa', fmtMoeda(d.sangrias)],
-          ['Contas / Fornecedores Pagos no Periodo', fmtMoeda(d.contasPagas)],
-          [{ content: 'TOTAL DE SAIDAS', styles: { fontStyle: 'bold', fillColor: [254, 226, 226] } },
-           { content: fmtMoeda(d.totalSaidas), styles: { fontStyle: 'bold', fillColor: [254, 226, 226] } }],
-          [{ content: 'SALDO LIQUIDO DO PERIODO (ENTRADAS - SAIDAS)', styles: { fontStyle: 'bold', fillColor: [241, 245, 249] } },
-           { content: fmtMoeda(d.saldoFinal), styles: { fontStyle: 'bold', fillColor: [241, 245, 249] } }]
+          [{ content: 'TOTAL DE SAIDAS PAGAS', styles: { fontStyle: 'bold', fillColor: [254, 226, 226] } },
+           { content: fmtMoeda(d.totalSaidas), styles: { fontStyle: 'bold', fillColor: [254, 226, 226] } }]
         ],
         theme: 'grid',
         headStyles: { fillColor: [220, 38, 38] },
-        styles: { fontSize: 9.5 }
+        styles: { fontSize: 9.2 }
       });
 
-      if (d.pagosFiltrados.length > 0) {
-        const yDet = doc.lastAutoTable.finalY + 10;
-        doc.setFontSize(11);
-        doc.text('3. Detalhamento das Contas Pagas no Periodo', 14, yDet);
+      // 4. Posição Negativada Atual
+      const yNeg = doc.lastAutoTable.finalY + 8;
+      doc.setFontSize(11);
+      doc.setTextColor(220, 38, 38);
+      doc.text('4. Posicao Atual - Quanto Estamos Negativados no Momento', 14, yNeg);
+      doc.setTextColor(30, 41, 59);
+
+      doc.autoTable({
+        startY: yNeg + 3,
+        head: [['Descricao', 'Valor']],
+        body: [
+          ['Contas Vencidas em Aberto (hoje)', fmtMoeda(d.vencidoAtual)],
+          ['Contas a Vencer no Prazo', fmtMoeda(d.aVencerAtual)],
+          ['Total de Dividas em Aberto (Vencidas + A Vencer)', fmtMoeda(d.dividasAbertasAtual)],
+          ['Deficit do Periodo Selecionado (se saldo negativo)', fmtMoeda(d.deficitPeriodo)],
+          [{ content: 'TOTAL NEGATIVADO ATUAL', styles: { fontStyle: 'bold', fillColor: [254, 226, 226], textColor: [220, 38, 38] } },
+           { content: `- ${fmtMoeda(d.totalNegativadoAtual)}`, styles: { fontStyle: 'bold', fillColor: [254, 226, 226], textColor: [220, 38, 38] } }]
+        ],
+        theme: 'grid',
+        headStyles: { fillColor: [185, 28, 28] },
+        styles: { fontSize: 9.2 }
+      });
+
+      // 5. Detalhamento de Contas Pagas
+      if (d.pagosClassificados.length > 0) {
+        doc.addPage();
+        doc.setFontSize(12);
+        doc.text('5. Detalhamento das Contas Pagas no Periodo', 14, 18);
 
         doc.autoTable({
-          startY: yDet + 3,
-          head: [['Data Pagto.', 'Credor / Fornecedor', 'Observacao', 'Forma', 'Valor']],
-          body: d.pagosFiltrados.map(p => [
+          startY: 22,
+          head: [['Data Pagto.', 'Grupo', 'Credor / Fornecedor', 'Observacao', 'Forma', 'Valor']],
+          body: d.pagosClassificados.map(p => [
             fmtData(p.data_pagamento),
+            p.grupo,
             p.fornecedores?.nome || '-',
             p.descricao || '-',
             p.forma_pagamento || '-',
@@ -1082,11 +1383,11 @@
           ]),
           theme: 'striped',
           headStyles: { fillColor: [51, 65, 85] },
-          styles: { fontSize: 8.5 }
+          styles: { fontSize: 8.3 }
         });
       }
 
-      doc.save(`relatorio-financeiro_${d.inicio}_a_${d.fim}.pdf`);
+      doc.save(`resumo-financeiro_${d.inicio}_a_${d.fim}.pdf`);
     }
 
     // FORNECEDORES
