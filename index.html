@@ -2,173 +2,2104 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fechamento Mensal — Dezembro/2026</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Gestão Financeira" />
+  <title>Gestão Financeira & Caixa</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --warn: #f59e0b;
-      --ok: #22c55e;
-      --border: #334155;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-bg: #fee2e2;
+      --warning: #d97706;
+      --warning-bg: #fef3c7;
+      --success: #16a34a;
+      --success-bg: #dcfce7;
     }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding: 24px;
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; -webkit-text-size-adjust: 100%; }
+
+    #login-screen {
+      min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 16px;
     }
-    .container { max-width: 960px; margin: 0 auto; }
+    .login-box {
+      background: var(--card); padding: 28px 22px; border-radius: 12px; width: 100%; max-width: 400px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08); border: 1px solid var(--border);
+    }
+    .login-box h1 { font-size: 1.35rem; margin-bottom: 6px; }
+    .login-box p { color: var(--muted); font-size: 0.9rem; margin-bottom: 20px; }
+
+    #app-screen { display: none; max-width: 1320px; margin: 0 auto; padding: 16px; }
     header {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 24px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      background: var(--card); padding: 14px 18px; border-radius: 12px; border: 1px solid var(--border);
+      margin-bottom: 16px;
     }
-    h1 { margin: 0; font-size: 1.5rem; }
-    .badge {
-      background: rgba(245, 158, 11, 0.15);
-      color: var(--warn);
-      border: 1px solid rgba(245, 158, 11, 0.4);
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 0.85rem;
-      font-weight: 600;
+    header h2 { font-size: 1.15rem; }
+    .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    .tabs {
+      display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: nowrap;
+      overflow-x: auto; padding-bottom: 6px; -webkit-overflow-scrolling: touch;
     }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 16px;
-      margin-bottom: 24px;
+    .tab-btn {
+      padding: 10px 14px; border: 1px solid var(--border); background: var(--card);
+      border-radius: 8px; cursor: pointer; font-weight: 600; color: var(--muted); transition: 0.2s;
+      white-space: nowrap; flex-shrink: 0; font-size: 0.88rem;
     }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px;
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .cards-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px;
     }
-    .label { color: var(--muted); font-size: 0.85rem; margin-bottom: 6px; }
-    .value { font-size: 1.45rem; font-weight: 700; color: var(--accent); }
-    .sub { color: var(--muted); font-size: 0.8rem; margin-top: 6px; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
+    .stat-card {
+      background: var(--card); padding: 16px; border-radius: 10px; border: 1px solid var(--border);
     }
-    th, td {
-      padding: 12px 14px;
-      text-align: left;
-      border-bottom: 1px solid var(--border);
-      font-size: 0.92rem;
+    .stat-card span { font-size: 0.78rem; color: var(--muted); font-weight: 700; display: block; }
+    .stat-card strong { font-size: 1.35rem; margin-top: 6px; display: block; }
+    .stat-card small { font-size: 0.78rem; color: var(--muted); display: block; margin-top: 4px; }
+    .text-danger { color: var(--danger); }
+    .text-warning { color: var(--warning); }
+    .text-success { color: var(--success); }
+    .text-primary { color: var(--primary); }
+
+    .panel {
+      background: var(--card); padding: 16px; border-radius: 12px; border: 1px solid var(--border);
+      margin-bottom: 16px;
     }
-    th { background: #0b1220; color: var(--muted); font-weight: 600; }
-    tr:last-child td { border-bottom: none; }
-    .note {
-      margin-top: 18px;
-      color: var(--muted);
-      font-size: 0.88rem;
-      line-height: 1.5;
+    .panel h3 { margin-bottom: 14px; font-size: 1.05rem; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .form-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; align-items: end;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; }
+    .field label { font-size: 0.84rem; font-weight: 600; color: var(--text); }
+    input, select {
+      padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem;
+      background: #fff; color: var(--text); width: 100%; min-height: 42px;
+    }
+    input[readonly] { background: #f1f5f9; color: var(--muted); cursor: not-allowed; }
+    input:focus, select:focus { outline: none; border-color: var(--primary); }
+
+    button {
+      padding: 10px 14px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer;
+      font-size: 0.88rem; transition: 0.2s; min-height: 40px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-warning { background: var(--warning); color: #fff; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-sm { padding: 7px 10px; font-size: 0.78rem; min-height: 34px; }
+
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; min-width: 640px; }
+    th, td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { background: #f8fafc; font-weight: 700; color: var(--muted); font-size: 0.76rem; text-transform: uppercase; }
+    tr:hover { background: #f8fafc; }
+
+    .badge { padding: 4px 8px; border-radius: 6px; font-size: 0.74rem; font-weight: 700; display: inline-block; }
+    .badge-vencido { background: var(--danger-bg); color: var(--danger); }
+    .badge-hoje { background: var(--warning-bg); color: var(--warning); }
+    .badge-prazo { background: #dbeafe; color: var(--primary); }
+    .badge-pago { background: var(--success-bg); color: var(--success); }
+    .badge-role { background: #ede9fe; color: #6d28d9; margin-left: 6px; }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+    .filters select, .filters input { width: auto; min-width: 170px; max-width: 240px; }
+    .feedback-msg { font-size: 0.9rem; margin-top: 10px; }
+
+    .relatorio-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-top: 14px;
+    }
+    .resumo-box {
+      border: 1px solid var(--border); border-radius: 10px; padding: 14px; background: #f8fafc;
+    }
+    .resumo-box h4 { margin-bottom: 10px; font-size: 0.96rem; color: var(--text); border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    .resumo-linha { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; font-size: 0.9rem; }
+    .resumo-total {
+      display: flex; justify-content: space-between; gap: 8px; padding-top: 10px; margin-top: 8px;
+      border-top: 2px solid var(--border); font-weight: 700; font-size: 0.98rem;
+    }
+    .chart-box {
+      position: relative; width: 100%; max-width: 340px; height: 280px; margin: 0 auto;
+    }
+    .acoes-cell { display: flex; gap: 6px; align-items: center; }
+
+    .negativo-alerta {
+      background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 14px; margin-top: 14px;
+    }
+    .negativo-alerta h4 { color: var(--danger); margin-bottom: 8px; font-size: 0.98rem; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 1000;
+      overflow-y: auto;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      width: 100%; max-width: 680px; padding: 20px; box-shadow: 0 12px 32px rgba(0,0,0,0.18);
+      max-height: 92dvh; overflow-y: auto;
+    }
+    .modal-box h3 { font-size: 1.05rem; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+
+    @media (max-width: 768px) {
+      #app-screen { padding: 10px; }
+      header { padding: 12px 14px; }
+      .header-actions { width: 100%; justify-content: flex-start; }
+      .header-actions button { flex: 1 1 auto; }
+      .panel { padding: 14px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .cards-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .stat-card strong { font-size: 1.15rem; }
+      .filters { flex-direction: column; align-items: stretch; }
+      .filters select, .filters input, .filters button {
+        width: 100%; max-width: 100%; min-width: 0;
+      }
+      input, select { font-size: 16px; }
+    }
+
+    @media (max-width: 420px) {
+      .cards-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-  <div class="container">
+
+  <div id="login-screen">
+    <div class="login-box">
+      <h1>Controle Financeiro</h1>
+      <p>Entre com sua conta de operador ou administrador.</p>
+      <form id="login-form">
+        <div class="field">
+          <label>E-mail</label>
+          <input type="email" id="login-email" required placeholder="seu@email.com" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label>Senha</label>
+          <input type="password" id="login-password" required placeholder="••••••••" autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn-primary" style="width: 100%; margin-top: 8px;">Entrar</button>
+        <div id="login-msg" class="feedback-msg text-danger"></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="app-screen">
     <header>
       <div>
-        <h1>Fechamento Mensal — Dezembro/2026</h1>
-        <div class="sub">Consolidado sem separação de lojas • Período: 01/12/2026 a 27/12/2026</div>
+        <h2>
+          Gestão Financeira & Caixa
+          <span id="role-badge" class="badge badge-role"></span>
+        </h2>
+        <small id="user-email-display" style="color: var(--muted);"></small>
       </div>
-      <span class="badge">Parcial (falta 28–31/12)</span>
+      <div class="header-actions">
+        <button class="btn-outline admin-only" onclick="copiarResumoWhatsApp()">📋 Resumo WhatsApp</button>
+        <button class="btn-outline admin-only" onclick="carregarTudo()">🔄 Atualizar</button>
+        <button class="btn-danger btn-sm" onclick="fazerLogout()">Sair</button>
+      </div>
     </header>
 
-    <section class="grid" id="cards"></section>
+    <div id="admin-cards" class="cards-grid admin-only">
+      <div class="stat-card">
+        <span>TOTAL VENCIDO</span>
+        <strong id="card-vencido" class="text-danger">R$ 0,00</strong>
+      </div>
+      <div class="stat-card">
+        <span>A VENCER (NO PRAZO)</span>
+        <strong id="card-avencer" class="text-warning">R$ 0,00</strong>
+      </div>
+      <div class="stat-card">
+        <span>TOTAL PENDENTE GERAL</span>
+        <strong id="card-pendente" class="text-primary">R$ 0,00</strong>
+      </div>
+      <div class="stat-card">
+        <span>CONTA ASSINADA EM ABERTO</span>
+        <strong id="card-assinada" class="text-danger">R$ 0,00</strong>
+      </div>
+    </div>
 
-    <table>
-      <thead>
-        <tr>
-          <th>Canal</th>
-          <th>Pedidos / Vendas</th>
-          <th>Valor Base</th>
-          <th>Observação</th>
-        </tr>
-      </thead>
-      <tbody id="rows"></tbody>
-    </table>
+    <div class="tabs">
+      <button id="tab-btn-caixa" class="tab-btn" onclick="abrirAba('aba-caixa', this)">🧾 Fechamento de Caixa</button>
+      <button id="tab-btn-lancar-assinada" class="tab-btn" onclick="abrirAba('aba-lancar-assinada', this)">✍️ Lançar Conta Assinada</button>
+      <button id="tab-btn-pagamentos" class="tab-btn admin-only" onclick="abrirAba('aba-pagamentos', this)">💸 Contas a Pagar</button>
+      <button id="tab-btn-credores" class="tab-btn admin-only" onclick="abrirAba('aba-credores', this)">📊 Resumo por Credor</button>
+      <button id="tab-btn-relatorio" class="tab-btn admin-only" onclick="abrirAba('aba-relatorio', this)">📈 Relatório (PDF)</button>
+      <button id="tab-btn-repasses" class="tab-btn admin-only" onclick="abrirAba('aba-repasses', this)">📅 Repasses Mensais</button>
+      <button id="tab-btn-gestao-assinada" class="tab-btn admin-only" onclick="abrirAba('aba-gestao-assinada', this)">👥 Funcionários & Assinada</button>
+      <button id="tab-btn-fornecedores" class="tab-btn admin-only" onclick="abrirAba('aba-fornecedores', this)">🏢 Fornecedores</button>
+    </div>
 
-    <p class="note">
-      A aba de repasses semanais foi removida para manter o painel simples.
-      <strong>Critério de referência:</strong> soma sem duplicar iFood (R$ 67.396,85).
-      Considerando repasse de conciliação do iFood Guilhermo (R$ 1.769,76) e Cielo líquido (R$ 11.485,84), o total líquido de referência fica em R$ 66.160,54.
-    </p>
+    <div id="aba-caixa" class="tab-content">
+      <div class="panel">
+        <h3>Lançar Fechamento de Caixa</h3>
+        <form id="form-caixa" class="form-grid">
+          <div class="field">
+            <label>Data</label>
+            <input type="date" id="cx-data" required />
+          </div>
+          <div class="field">
+            <label>Dinheiro (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="cx-dinheiro" value="0" />
+          </div>
+          <div class="field">
+            <label>Pix (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="cx-pix" value="0" />
+          </div>
+          <div class="field">
+            <label>Cartão Crédito (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="cx-credito" value="0" />
+          </div>
+          <div class="field">
+            <label>Cartão Débito (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="cx-debito" value="0" />
+          </div>
+          <div class="field">
+            <label>iFood (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="cx-ifood" value="0" />
+          </div>
+          <div class="field">
+            <label>99Food (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="cx-food99" value="0" />
+          </div>
+          <div class="field">
+            <label>Sangrias / Saídas (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="cx-sangrias" value="0" />
+          </div>
+          <div class="field">
+            <label>Observações</label>
+            <input type="text" id="cx-obs" placeholder="Diferenças, vales, etc." />
+          </div>
+          <div class="field">
+            <button type="submit" class="btn-success">Salvar Fechamento</button>
+          </div>
+        </form>
+        <div id="op-caixa-msg" class="feedback-msg"></div>
+      </div>
+
+      <div class="panel admin-only">
+        <h3>Histórico de Fechamentos</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Dinheiro</th>
+                <th>Pix</th>
+                <th>Crédito</th>
+                <th>Débito</th>
+                <th>iFood</th>
+                <th>99Food</th>
+                <th>Saídas</th>
+                <th>Total Líquido</th>
+                <th>Obs.</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-caixa"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="aba-lancar-assinada" class="tab-content">
+      <div class="panel">
+        <h3>Lançar Valor na Conta Assinada</h3>
+        <form id="form-assinada" class="form-grid">
+          <div class="field">
+            <label>Funcionário</label>
+            <select id="ass-funcionario" required></select>
+          </div>
+          <div class="field">
+            <label>Valor (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="ass-valor" required placeholder="0,00" />
+          </div>
+          <div class="field">
+            <label>Data</label>
+            <input type="date" id="ass-data" required />
+          </div>
+          <div class="field">
+            <label>Descrição / Item</label>
+            <input type="text" id="ass-desc" placeholder="Ex: Pizza, bebida, lanche" />
+          </div>
+          <div class="field">
+            <button type="submit" class="btn-success">Lançar na Conta</button>
+          </div>
+        </form>
+        <div id="op-assinada-msg" class="feedback-msg"></div>
+      </div>
+    </div>
+
+    <div id="aba-pagamentos" class="tab-content admin-only">
+      <div class="panel">
+        <h3>Novo Lançamento a Pagar</h3>
+        <form id="form-pagamento" class="form-grid">
+          <div class="field">
+            <label>Fornecedor / Credor</label>
+            <select id="pag-fornecedor" required></select>
+          </div>
+          <div class="field">
+            <label>Valor (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="pag-valor" required placeholder="0,00" />
+          </div>
+          <div class="field">
+            <label>Data de Vencimento</label>
+            <input type="date" id="pag-vencimento" required />
+          </div>
+          <div class="field">
+            <label>Forma Pagto.</label>
+            <select id="pag-forma">
+              <option value="Boleto">Boleto</option>
+              <option value="Pix">Pix</option>
+              <option value="Dinheiro">Dinheiro</option>
+              <option value="Débito Automático">Débito Automático</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Observação / NF</label>
+            <input type="text" id="pag-desc" placeholder="Ex: NF 1234" />
+          </div>
+          <div class="field">
+            <button type="submit" class="btn-primary">+ Adicionar Conta</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h3>Lista de Pagamentos</h3>
+        <div class="filters">
+          <select id="filtro-status" onchange="renderizarPagamentos()">
+            <option value="PENDENTES">Apenas Pendentes</option>
+            <option value="VENCIDOS">Somente Vencidos (por data)</option>
+            <option value="PAGO">Somente Pagos</option>
+            <option value="TODOS">Todos</option>
+          </select>
+          <select id="filtro-fornecedor" onchange="renderizarPagamentos()">
+            <option value="">Todos os Fornecedores</option>
+          </select>
+          <input type="date" id="filtro-data-venc" title="Filtrar por data de vencimento" onchange="renderizarPagamentos()" />
+          <select id="filtro-ordem-data" onchange="renderizarPagamentos()">
+            <option value="ASC">Data: Mais antigo primeiro</option>
+            <option value="DESC">Data: Mais recente primeiro</option>
+          </select>
+          <button type="button" class="btn-outline btn-sm" onclick="limparFiltrosPagamentos()">Limpar Filtros</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Vencimento</th>
+                <th>Status</th>
+                <th>Credor</th>
+                <th>Observação</th>
+                <th>Forma</th>
+                <th>Valor</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-pagamentos"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="aba-credores" class="tab-content admin-only">
+      <div class="panel">
+        <h3>Saldos Pendentes Agrupados por Credor</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fornecedor / Credor</th>
+                <th>Qtd. Títulos em Aberto</th>
+                <th>Qtd. Vencidos</th>
+                <th>Total Vencido</th>
+                <th>Total Pendente</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-credores"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="aba-relatorio" class="tab-content admin-only">
+      <div class="panel">
+        <h3>Resumo Financeiro Estruturado (Entradas, Saídas, Leriel & Negativo)</h3>
+        <div class="form-grid" style="max-width: 760px;">
+          <div class="field">
+            <label>Data Inicial</label>
+            <input type="date" id="rel-inicio" onchange="gerarVisualizacaoRelatorio()" />
+          </div>
+          <div class="field">
+            <label>Data Final</label>
+            <input type="date" id="rel-fim" onchange="gerarVisualizacaoRelatorio()" />
+          </div>
+          <div class="field">
+            <button type="button" class="btn-primary" onclick="gerarVisualizacaoRelatorio()">🔍 Filtrar Período</button>
+          </div>
+          <div class="field">
+            <button type="button" class="btn-danger" onclick="baixarRelatorioPDF()">📄 Baixar PDF Completo</button>
+          </div>
+        </div>
+
+        <div class="cards-grid" style="margin-top: 16px;">
+          <div class="stat-card">
+            <span>TOTAL DE ENTRADAS (PERÍODO)</span>
+            <strong id="rel-card-entradas" class="text-success">R$ 0,00</strong>
+            <small id="rel-card-dias">0 dia(s) selecionado(s)</small>
+          </div>
+          <div class="stat-card">
+            <span>MÉDIA POR SEMANA</span>
+            <strong id="rel-media-semana" class="text-primary">R$ 0,00</strong>
+            <small id="rel-card-semanas">0,0 semana(s)</small>
+          </div>
+          <div class="stat-card">
+            <span>TOTAL PAGO NO PERÍODO</span>
+            <strong id="rel-card-saidas" class="text-danger">R$ 0,00</strong>
+            <small>Contas pagas + Sangrias</small>
+          </div>
+          <div class="stat-card">
+            <span>SALDO LÍQUIDO DO PERÍODO</span>
+            <strong id="rel-card-saldo" class="text-primary">R$ 0,00</strong>
+            <small>Entradas − (Saídas + Leriel)</small>
+          </div>
+        </div>
+
+        <div class="relatorio-grid">
+          <div class="resumo-box">
+            <h4>📥 Entradas por Meio de Pagamento (%)</h4>
+            <div class="resumo-linha"><span>Dinheiro:</span><strong id="rel-dinheiro">R$ 0,00 (0%)</strong></div>
+            <div class="resumo-linha"><span>Pix:</span><strong id="rel-pix">R$ 0,00 (0%)</strong></div>
+            <div class="resumo-linha"><span>Cartão Crédito:</span><strong id="rel-credito">R$ 0,00 (0%)</strong></div>
+            <div class="resumo-linha"><span>Cartão Débito:</span><strong id="rel-debito">R$ 0,00 (0%)</strong></div>
+            <div class="resumo-linha"><span>iFood:</span><strong id="rel-ifood">R$ 0,00 (0%)</strong></div>
+            <div class="resumo-linha"><span>99Food:</span><strong id="rel-food99">R$ 0,00 (0%)</strong></div>
+            <div class="resumo-total text-success">
+              <span>TOTAL DE ENTRADAS:</span>
+              <span id="rel-total-entradas">R$ 0,00</span>
+            </div>
+          </div>
+
+          <div class="resumo-box">
+            <h4>🥧 Gráfico de Pizza — Meios de Entrada</h4>
+            <div class="chart-box">
+              <canvas id="grafico-entradas-pizza"></canvas>
+            </div>
+          </div>
+
+          <div class="resumo-box">
+            <h4>📤 Saídas Pagas no Período (por Grupo)</h4>
+            <div class="resumo-linha"><span>Funcionários (Salários/Diárias/Vales):</span><strong id="rel-sai-funcionarios" class="text-danger">R$ 0,00</strong></div>
+            <div class="resumo-linha"><span>Fornecedores (Insumos/Embalagens/Outros):</span><strong id="rel-sai-fornecedores" class="text-danger">R$ 0,00</strong></div>
+            <div class="resumo-linha"><span>Contas Fixas & Aluguel:</span><strong id="rel-sai-contas" class="text-danger">R$ 0,00</strong></div>
+            <div class="resumo-linha"><span>Sangrias / Saídas de Caixa:</span><strong id="rel-sangrias" class="text-danger">R$ 0,00</strong></div>
+            <div class="resumo-total text-danger">
+              <span>TOTAL DE SAÍDAS:</span>
+              <span id="rel-total-saidas">R$ 0,00</span>
+            </div>
+            <div class="resumo-total" style="margin-top: 12px; font-size: 1.04rem;">
+              <span>SALDO LÍQUIDO:</span>
+              <span id="rel-saldo-final" class="text-primary">R$ 0,00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="negativo-alerta">
+          <h4>🚨 Posição Atual — Quanto Estamos Negativados no Momento</h4>
+          <div class="form-grid" style="max-width: 420px; margin-bottom: 10px;">
+            <div class="field" style="margin-bottom: 0;">
+              <label>Conta / Investimento do Leriel (Ingredientes - R$)</label>
+              <input type="number" step="0.01" inputmode="decimal" id="rel-aporte-leriel" value="0" oninput="salvarAporteLeriel()" />
+            </div>
+          </div>
+          <div class="relatorio-grid" style="margin-top: 6px;">
+            <div>
+              <div class="resumo-linha"><span>Contas Vencidas (em aberto):</span><strong id="rel-neg-vencido" class="text-danger">R$ 0,00</strong></div>
+              <div class="resumo-linha"><span>Contas a Vencer (no prazo):</span><strong id="rel-neg-avencer" class="text-warning">R$ 0,00</strong></div>
+              <div class="resumo-linha"><span>Conta Assinada do Leriel (em aberto):</span><strong id="rel-neg-assinada" class="text-danger">R$ 0,00</strong></div>
+            </div>
+            <div>
+              <div class="resumo-linha"><span>Investimento / Conta do Leriel:</span><strong id="rel-neg-leriel" class="text-danger">R$ 0,00</strong></div>
+              <div class="resumo-linha"><span>Total de Dívidas + Leriel:</span><strong id="rel-neg-total-aberto" class="text-danger">R$ 0,00</strong></div>
+              <div class="resumo-linha"><span>Resultado Real do Período (Entradas − Saídas − Leriel):</span><strong id="rel-neg-periodo">R$ 0,00</strong></div>
+            </div>
+          </div>
+          <div class="resumo-total text-danger" style="font-size: 1.08rem;">
+            <span>TOTAL NEGATIVADO ATUAL:</span>
+            <span id="rel-neg-geral">- R$ 0,00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Detalhamento de Contas Pagas no Período</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data Pagto.</th>
+                <th>Grupo</th>
+                <th>Credor</th>
+                <th>Observação</th>
+                <th>Forma</th>
+                <th>Valor Pago</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-rel-saidas"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="aba-gestao-assinada" class="tab-content admin-only">
+      <div class="panel">
+        <h3>Cadastrar Funcionário</h3>
+        <form id="form-funcionario" class="form-grid">
+          <div class="field">
+            <label>Nome do Funcionário</label>
+            <input type="text" id="func-nome" required placeholder="Nome completo" />
+          </div>
+          <div class="field">
+            <label>Cargo</label>
+            <input type="text" id="func-cargo" placeholder="Ex: Pizzaiolo, Motoboy, Atendente" />
+          </div>
+          <div class="field">
+            <button type="submit" class="btn-primary">+ Cadastrar Funcionário</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h3>Resumo por Funcionário (Conta Assinada em Aberto)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Funcionário</th>
+                <th>Qtd. Lançamentos</th>
+                <th>Total em Aberto</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-resumo-assinada"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Extrato Detalhado em Aberto</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Funcionário</th>
+                <th>Descrição</th>
+                <th>Valor</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-extrato-assinada"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="aba-fornecedores" class="tab-content admin-only">
+      <div class="panel">
+        <h3>Cadastrar Novo Fornecedor</h3>
+        <form id="form-fornecedor" class="form-grid">
+          <div class="field">
+            <label>Nome do Fornecedor</label>
+            <input type="text" id="forn-nome" required placeholder="Ex: Triunfo Com. Alimentos" />
+          </div>
+          <div class="field">
+            <label>Categoria</label>
+            <select id="forn-categoria">
+              <option value="Insumos">Insumos</option>
+              <option value="Embalagens">Embalagens</option>
+              <option value="Funcionários">Funcionários (Salários/Diárias)</option>
+              <option value="Aluguel">Aluguel</option>
+              <option value="Contas Fixas">Contas Fixas</option>
+              <option value="Serviços / Sistemas">Serviços / Sistemas</option>
+              <option value="Outros">Outros</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Chave Pix</label>
+            <input type="text" id="forn-pix" placeholder="CNPJ, E-mail ou Telefone" />
+          </div>
+          <div class="field">
+            <label>CNPJ / CPF</label>
+            <input type="text" id="forn-doc" placeholder="00.000.000/0001-00" />
+          </div>
+          <div class="field">
+            <button type="submit" class="btn-primary">Cadastrar Fornecedor</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h3>Fornecedores Cadastrados</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Categoria</th>
+                <th>Chave Pix</th>
+                <th>Documento</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-fornecedores"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="aba-repasses" class="tab-content admin-only">
+      <div class="panel">
+        <h3>📅 Lançar Repasses Mensais (Consolidado)</h3>
+        <form id="form-repasse" class="form-grid">
+          <div class="field">
+            <label>Mês de Referência</label>
+            <input type="month" id="rep-mes" required onchange="preencherDataMensal()" />
+          </div>
+          <div class="field">
+            <label>Data Pagamento / Fechamento</label>
+            <input type="date" id="rep-data" required />
+          </div>
+          <div class="field">
+            <label>Status do Fechamento</label>
+            <select id="rep-status">
+              <option value="parcial">Parcial (até 27/12)</option>
+              <option value="fechado">Fechado</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>99Food (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="rep-food99" value="48441.83" />
+          </div>
+          <div class="field">
+            <label>iFood (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="rep-ifood" value="7210.49" />
+          </div>
+          <div class="field">
+            <label>Cielo Bruto (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="rep-credito" value="11744.53" />
+          </div>
+          <div class="field">
+            <label>Cielo Líquido (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="rep-debito" value="11485.84" />
+          </div>
+          <div class="field">
+            <label>Conc. iFood Guilhermo (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="rep-alelo" value="1769.76" />
+          </div>
+          <div class="field">
+            <label>Pluxee / Outros (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="rep-pluxee" value="0" />
+          </div>
+          <div class="field">
+            <label>Pix (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="rep-pix" value="0" />
+          </div>
+          <div class="field">
+            <label>Dinheiro (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="rep-dinheiro" value="0" />
+          </div>
+          <div class="field">
+            <label>Qtd. Pedidos 99Food</label>
+            <input type="number" id="rep-qtd-99" value="1859" />
+          </div>
+          <div class="field">
+            <label>Qtd. Vendas Cielo</label>
+            <input type="number" id="rep-qtd-cielo" value="134" />
+          </div>
+          <div class="field">
+            <label>Qtd. Pedidos iFood</label>
+            <input type="number" id="rep-qtd-ifood" value="116" />
+          </div>
+          <div class="field">
+            <label>Observações</label>
+            <input type="text" id="rep-obs" placeholder="Ex: Consolidado sem separação (falta 28–31/12)" />
+          </div>
+          <div class="field">
+            <button type="submit" class="btn-success">Salvar Repasse Mensal</button>
+          </div>
+        </form>
+        <div id="rep-msg" class="feedback-msg"></div>
+      </div>
+
+      <div class="panel">
+        <h3>📊 Conciliação Mensal (Entradas − Saídas − Leriel)</h3>
+        <div class="filters">
+          <input type="month" id="rep-filtro-mes" onchange="renderizarRepasses()" />
+        </div>
+        <div class="cards-grid">
+          <div class="stat-card">
+            <span>ENTRADAS MENSAIS (MÊS)</span>
+            <strong id="rep-card-entradas" class="text-success">R$ 0,00</strong>
+          </div>
+          <div class="stat-card">
+            <span>SAÍDAS PAGAS (MÊS)</span>
+            <strong id="rep-card-saidas" class="text-danger">R$ 0,00</strong>
+          </div>
+          <div class="stat-card">
+            <span>INVESTIMENTO LERIEL</span>
+            <strong id="rep-card-leriel" class="text-danger">R$ 0,00</strong>
+          </div>
+          <div class="stat-card">
+            <span>SALDO CONCILIADO (MÊS)</span>
+            <strong id="rep-card-saldo" class="text-primary">R$ 0,00</strong>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mês</th>
+                <th>Data</th>
+                <th>Status</th>
+                <th>99Food</th>
+                <th>iFood</th>
+                <th>Cielo Bruto</th>
+                <th>Cielo Líq.</th>
+                <th>Conc. iFood</th>
+                <th>Total Ref.</th>
+                <th>Obs.</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-repasses"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Modal: Editar Fechamento de Caixa (Admin) -->
+  <div id="modal-editar-caixa" class="modal-backdrop" onclick="fecharModalEditarCaixa()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <h3>Editar Fechamento de Caixa</h3>
+      <form id="form-editar-caixa">
+        <input type="hidden" id="edit-cx-id" />
+        <div class="form-grid">
+          <div class="field">
+            <label>Data</label>
+            <input type="date" id="edit-cx-data" required />
+          </div>
+          <div class="field">
+            <label>Dinheiro (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="edit-cx-dinheiro" value="0" />
+          </div>
+          <div class="field">
+            <label>Pix (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="edit-cx-pix" value="0" />
+          </div>
+          <div class="field">
+            <label>Cartão Crédito (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="edit-cx-credito" value="0" />
+          </div>
+          <div class="field">
+            <label>Cartão Débito (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="edit-cx-debito" value="0" />
+          </div>
+          <div class="field">
+            <label>iFood (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="edit-cx-ifood" value="0" />
+          </div>
+          <div class="field">
+            <label>99Food (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="edit-cx-food99" value="0" />
+          </div>
+          <div class="field">
+            <label>Sangrias / Saídas (R$)</label>
+            <input type="number" step="0.01" inputmode="decimal" id="edit-cx-sangrias" value="0" />
+          </div>
+          <div class="field" style="grid-column: 1 / -1;">
+            <label>Observações</label>
+            <input type="text" id="edit-cx-obs" placeholder="Diferenças, vales, etc." />
+          </div>
+        </div>
+        <div id="edit-cx-msg" class="feedback-msg text-danger"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" onclick="fecharModalEditarCaixa()">Cancelar</button>
+          <button type="submit" id="btn-salvar-edicao-caixa" class="btn-primary">Salvar Alterações</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <script>
-    const fechamentoMensal = {
-      competencia: "2026-12",
-      periodo: "01/12/2026 a 27/12/2026",
-      status: "Parcial (pendente 28/12 a 31/12)",
-      canais: [
-        {
-          nome: "99Food (Repasse)",
-          qtd: 1859,
-          valor: 48441.83,
-          obs: "Guilhermo + Osteria Gaio + Tangerina"
-        },
-        {
-          nome: "Cielo (Bruto)",
-          qtd: 134,
-          valor: 11744.53,
-          obs: "Líquido: R$ 11.485,84 (taxas -R$ 258,69)"
-        },
-        {
-          nome: "iFood (Vendas)",
-          qtd: 116,
-          valor: 7210.49,
-          obs: "Guilhermo + Tangerina (sem duplicar conciliação)"
-        }
-      ]
+    const SUPABASE_URL = 'https://mfaizizaoydaeqpougmg.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_NN1K7C_Hasek7HsTryD3FA_4_xNkN9h';
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const WHATSAPP_DESTINO = '4191593492';
+    const STORAGE_KEY_LERIEL = 'gestao_financeira_aporte_leriel';
+
+    let usuarioEmailAtual = '';
+    let usuarioRole = 'operador';
+    let listaFornecedores = [];
+    let listaPagamentos = [];
+    let listaFechamentos = [];
+    let listaFuncionarios = [];
+    let listaAssinada = [];
+    let listaRepasses = [];
+    let dadosRelatorioAtual = null;
+    let graficoPizzaInstancia = null;
+
+    const fmtMoeda = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const fmtPct = (v, total) => total > 0 ? `${((v / total) * 100).toFixed(1).replace('.', ',')}%` : '0,0%';
+    const fmtData = (iso) => {
+      if (!iso) return '-';
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}/${y}`;
+    };
+    const hojeISO = () => {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    };
+    const primeiroDiaMesISO = () => {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      return `${y}-${m}-01`;
     };
 
-    const fmtBRL = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-    const totalBruto = fechamentoMensal.canais.reduce((acc, c) => acc + c.valor, 0);
-    const totalQtd = fechamentoMensal.canais.reduce((acc, c) => acc + c.qtd, 0);
+    function carregarAporteLeriel() {
+      const salvo = localStorage.getItem(STORAGE_KEY_LERIEL);
+      const input = document.getElementById('rel-aporte-leriel');
+      if (input && salvo !== null) {
+        input.value = salvo;
+      }
+    }
 
-    document.getElementById("cards").innerHTML = `
-      <div class="card">
-        <div class="label">Total Consolidado (Parcial)</div>
-        <div class="value">${fmtBRL(totalBruto)}</div>
-        <div class="sub">01/12 a 27/12/2026</div>
-      </div>
-      <div class="card">
-        <div class="label">Pedidos / Vendas</div>
-        <div class="value">${totalQtd.toLocaleString("pt-BR")}</div>
-        <div class="sub">Soma entre canais</div>
-      </div>
-      <div class="card">
-        <div class="label">Competência</div>
-        <div class="value">${fechamentoMensal.competencia}</div>
-        <div class="sub">${fechamentoMensal.status}</div>
-      </div>
-    `;
+    function salvarAporteLeriel() {
+      const input = document.getElementById('rel-aporte-leriel');
+      if (!input) return;
+      localStorage.setItem(STORAGE_KEY_LERIEL, input.value || '0');
+      gerarVisualizacaoRelatorio();
+    }
 
-    document.getElementById("rows").innerHTML = fechamentoMensal.canais.map(c => `
-      <tr>
-        <td>${c.nome}</td>
-        <td>${c.qtd.toLocaleString("pt-BR")}</td>
-        <td>${fmtBRL(c.valor)}</td>
-        <td>${c.obs}</td>
-      </tr>
-    `).join("");
+    function sincronizarDataCaixaPorPerfil() {
+      const cxData = document.getElementById('cx-data');
+      const hoje = hojeISO();
+      cxData.value = hoje;
+
+      if (usuarioRole === 'admin') {
+        cxData.readOnly = false;
+        cxData.removeAttribute('min');
+        cxData.removeAttribute('max');
+      } else {
+        cxData.readOnly = true;
+        cxData.min = hoje;
+        cxData.max = hoje;
+      }
+    }
+
+    function classificarSaida(pagamento) {
+      const cat = (pagamento.fornecedores?.categoria || '').toLowerCase();
+      const nome = (pagamento.fornecedores?.nome || '').toLowerCase();
+      const desc = (pagamento.descricao || '').toLowerCase();
+      const texto = `${cat} ${nome} ${desc}`;
+
+      if (
+        cat.includes('funcion') ||
+        cat.includes('salár') ||
+        cat.includes('salar') ||
+        texto.includes('salário') ||
+        texto.includes('salario') ||
+        texto.includes('folha') ||
+        texto.includes('diária') ||
+        texto.includes('diaria') ||
+        texto.includes('motoboy') ||
+        texto.includes('funcionário') ||
+        texto.includes('funcionario') ||
+        texto.includes('pró-labore') ||
+        texto.includes('pro-labore') ||
+        texto.includes('vale')
+      ) {
+        return 'Funcionários';
+      }
+
+      if (
+        cat.includes('aluguel') ||
+        cat.includes('fixa') ||
+        cat.includes('serviço') ||
+        cat.includes('servico') ||
+        cat.includes('sistema') ||
+        texto.includes('aluguel') ||
+        texto.includes('energia') ||
+        texto.includes('copel') ||
+        texto.includes('sanepar') ||
+        texto.includes('água') ||
+        texto.includes('agua') ||
+        texto.includes('luz') ||
+        texto.includes('internet') ||
+        texto.includes('gás') ||
+        texto.includes('gas') ||
+        texto.includes('condomínio') ||
+        texto.includes('condominio') ||
+        texto.includes('iptu') ||
+        texto.includes('contador') ||
+        texto.includes('contabil') ||
+        texto.includes('sistema') ||
+        texto.includes('das') ||
+        texto.includes('imposto')
+      ) {
+        return 'Contas & Aluguel';
+      }
+
+      return 'Fornecedores';
+    }
+
+    async function verificarSessao() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) {
+        document.getElementById('login-screen').style.display = 'flex';
+        document.getElementById('app-screen').style.display = 'none';
+        return;
+      }
+
+      usuarioEmailAtual = session.user.email || '';
+
+      const { data: perfil } = await sb
+        .from('perfis')
+        .select('role')
+        .eq('id', session.user.id)
+        .single();
+
+      usuarioRole = perfil?.role === 'admin' ? 'admin' : 'operador';
+
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app-screen').style.display = 'block';
+      document.getElementById('user-email-display').textContent = `Conectado como: ${usuarioEmailAtual}`;
+      document.getElementById('role-badge').textContent = usuarioRole.toUpperCase();
+      document.getElementById('ass-data').value = hojeISO();
+      document.getElementById('rel-inicio').value = primeiroDiaMesISO();
+      document.getElementById('rel-fim').value = hojeISO();
+      const mesAtual = hojeISO().slice(0, 7);
+      document.getElementById('rep-mes').value = mesAtual;
+      document.getElementById('rep-filtro-mes').value = mesAtual;
+      preencherDataMensal();
+      carregarAporteLeriel();
+
+      aplicarPermissoesUI();
+
+      if (usuarioRole === 'admin') {
+        abrirAba('aba-pagamentos', document.getElementById('tab-btn-pagamentos'));
+        await carregarTudo();
+      } else {
+        abrirAba('aba-caixa', document.getElementById('tab-btn-caixa'));
+        await carregarFuncionariosParaOperador();
+      }
+    }
+
+    function aplicarPermissoesUI() {
+      const isAdmin = usuarioRole === 'admin';
+      document.querySelectorAll('.admin-only').forEach(el => {
+        el.style.display = isAdmin ? '' : 'none';
+      });
+      sincronizarDataCaixaPorPerfil();
+    }
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value;
+      const password = document.getElementById('login-password').value;
+      const msg = document.getElementById('login-msg');
+      msg.textContent = 'Entrando...';
+
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) {
+        msg.textContent = 'Erro ao entrar: ' + error.message;
+      } else {
+        msg.textContent = '';
+    
+      }
+    });
+
+    async function fazerLogout() {
+      await sb.auth.signOut();
+      verificarSessao();
+    }
+
+    function abrirAba(idAba, btn) {
+      const abasPermitidasOperador = ['aba-caixa', 'aba-lancar-assinada'];
+      if (usuarioRole !== 'admin' && !abasPermitidasOperador.includes(idAba)) return;
+
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      document.getElementById(idAba).classList.add('active');
+      if (btn) {
+        btn.classList.add('active');
+        btn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+      }
+
+      if (idAba === 'aba-caixa') {
+        sincronizarDataCaixaPorPerfil();
+      }
+
+      if (idAba === 'aba-relatorio' && usuarioRole === 'admin') {
+        gerarVisualizacaoRelatorio();
+      }
+    }
+
+    async function carregarFuncionariosParaOperador() {
+      const { data } = await sb
+        .from('funcionarios')
+        .select('id, nome')
+        .eq('ativo', true)
+        .order('nome', { ascending: true });
+
+      if (data) {
+        listaFuncionarios = data;
+        preencherSelectFuncionarios();
+      }
+    }
+
+    function preencherSelectFuncionarios() {
+      const selFuncAss = document.getElementById('ass-funcionario');
+      selFuncAss.innerHTML = '<option value="">Selecione...</option>' +
+        listaFuncionarios.map(f => `<option value="${f.id}">${f.nome}</option>`).join('');
+    }
+
+    async function carregarTudo() {
+      if (usuarioRole !== 'admin') return;
+
+      const [resForn, resPag, resCx, resFunc, resAss, resRep] = await Promise.all([
+        sb.from('fornecedores').select('*').order('nome', { ascending: true }),
+        sb.from('pagamentos').select('*, fornecedores(nome, categoria)').order('data_vencimento', { ascending: true }),
+        sb.from('fechamentos_caixa').select('*').order('data_fechamento', { ascending: false }),
+        sb.from('funcionarios').select('*').order('nome', { ascending: true }),
+        sb.from('conta_assinada_lancamentos').select('*, funcionarios(nome)').eq('zerado', false).order('data_lancamento', { ascending: false }),
+        sb.from('fechamento_mensal').select('*').order('competencia', { ascending: false })
+      ]);
+
+      if (resForn.data) listaFornecedores = resForn.data;
+      if (resPag.data) listaPagamentos = resPag.data;
+      if (resCx.data) listaFechamentos = resCx.data;
+      if (resFunc.data) listaFuncionarios = resFunc.data;
+      if (resAss.data) listaAssinada = resAss.data;
+      if (resRep.data) listaRepasses = resRep.data;
+
+      atualizarSelects();
+      renderizarFornecedores();
+      renderizarPagamentos();
+      renderizarCredores();
+      renderizarCaixa();
+      renderizarAssinada();
+      renderizarRepasses();
+      atualizarCards();
+      gerarVisualizacaoRelatorio();
+    }
+
+    function atualizarSelects() {
+      const selFornCad = document.getElementById('pag-fornecedor');
+      const selFornFilt = document.getElementById('filtro-fornecedor');
+
+      selFornCad.innerHTML = '<option value="">Selecione...</option>' +
+        listaFornecedores.map(f => `<option value="${f.id}">${f.nome}</option>`).join('');
+
+      selFornFilt.innerHTML = '<option value="">Todos os Fornecedores</option>' +
+        listaFornecedores.map(f => `<option value="${f.id}">${f.nome}</option>`).join('');
+
+      preencherSelectFuncionarios();
+    }
+
+    function atualizarCards() {
+      const hoje = hojeISO();
+      let vencido = 0, aVencer = 0, assinadaAberta = 0;
+
+      listaPagamentos.forEach(p => {
+        if (p.status === 'PENDENTE') {
+          if (p.data_vencimento < hoje) vencido += Number(p.valor);
+          else aVencer += Number(p.valor);
+        }
+      });
+
+      listaAssinada.forEach(a => {
+        assinadaAberta += Number(a.valor);
+      });
+
+      document.getElementById('card-vencido').textContent = fmtMoeda(vencido);
+      document.getElementById('card-avencer').textContent = fmtMoeda(aVencer);
+      document.getElementById('card-pendente').textContent = fmtMoeda(vencido + aVencer);
+      document.getElementById('card-assinada').textContent = fmtMoeda(assinadaAberta);
+    }
+
+    // EDITAR FECHAMENTO DE CAIXA (ADMIN: DATA, VALORES E OBS)
+    function abrirModalEditarCaixa(id) {
+      if (usuarioRole !== 'admin') return;
+      const item = listaFechamentos.find(c => String(c.id) === String(id));
+      if (!item) return;
+
+      document.getElementById('edit-cx-id').value = item.id;
+      document.getElementById('edit-cx-data').value = item.data_fechamento || hojeISO();
+      document.getElementById('edit-cx-dinheiro').value = item.dinheiro ?? 0;
+      document.getElementById('edit-cx-pix').value = item.pix ?? 0;
+      document.getElementById('edit-cx-credito').value = item.credito ?? 0;
+      document.getElementById('edit-cx-debito').value = item.debito ?? 0;
+      document.getElementById('edit-cx-ifood').value = item.ifood ?? 0;
+      document.getElementById('edit-cx-food99').value = item.food99 ?? 0;
+      document.getElementById('edit-cx-sangrias').value = item.sangrias_saidas ?? 0;
+      document.getElementById('edit-cx-obs').value = item.observacoes || '';
+      document.getElementById('edit-cx-msg').textContent = '';
+
+      document.getElementById('modal-editar-caixa').classList.add('open');
+    }
+
+    function fecharModalEditarCaixa() {
+      document.getElementById('modal-editar-caixa').classList.remove('open');
+      document.getElementById('edit-cx-msg').textContent = '';
+    }
+
+    document.getElementById('form-editar-caixa').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (usuarioRole !== 'admin') return;
+
+      const id = document.getElementById('edit-cx-id').value;
+      const msgEl = document.getElementById('edit-cx-msg');
+      const btnSalvar = document.getElementById('btn-salvar-edicao-caixa');
+
+      const payload = {
+        data_fechamento: document.getElementById('edit-cx-data').value,
+        dinheiro: parseFloat(document.getElementById('edit-cx-dinheiro').value || 0),
+        pix: parseFloat(document.getElementById('edit-cx-pix').value || 0),
+        credito: parseFloat(document.getElementById('edit-cx-credito').value || 0),
+        debito: parseFloat(document.getElementById('edit-cx-debito').value || 0),
+        ifood: parseFloat(document.getElementById('edit-cx-ifood').value || 0),
+        food99: parseFloat(document.getElementById('edit-cx-food99').value || 0),
+        sangrias_saidas: parseFloat(document.getElementById('edit-cx-sangrias').value || 0),
+        observacoes: document.getElementById('edit-cx-obs').value.trim()
+      };
+
+      btnSalvar.disabled = true;
+      msgEl.textContent = 'Salvando alterações...';
+
+      const { error } = await sb
+        .from('fechamentos_caixa')
+        .update(payload)
+        .eq('id', id);
+
+      btnSalvar.disabled = false;
+
+      if (error) {
+        msgEl.textContent = 'Erro ao atualizar: ' + error.message;
+        return;
+      }
+
+      fecharModalEditarCaixa();
+      await carregarTudo();
+    });
+
+    // RELATÓRIO FINANCEIRO COMPLETO + GRÁFICO DE PIZZA + PDF
+    function renderizarGraficoPizza(labels, valores, total) {
+      const canvas = document.getElementById('grafico-entradas-pizza');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (graficoPizzaInstancia) {
+        graficoPizzaInstancia.destroy();
+      }
+
+      const dadosFiltrados = labels.map((label, i) => ({ label, valor: valores[i] })).filter(d => d.valor > 0);
+      const cores = ['#16a34a', '#06b6d4', '#2563eb', '#7c3aed', '#ea580c', '#eab308'];
+
+      if (dadosFiltrados.length === 0) {
+        graficoPizzaInstancia = new Chart(ctx, {
+          type: 'pie',
+          data: {
+            labels: ['Sem entradas no período'],
+            datasets: [{ data: [1], backgroundColor: ['#cbd5e1'] }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            plugins: { legend: { position: 'bottom' } }
+          }
+        });
+        return;
+      }
+
+      graficoPizzaInstancia = new Chart(ctx, {
+        type: 'pie',
+        data: {
+          labels: dadosFiltrados.map(d => `${d.label} (${fmtPct(d.valor, total)})`),
+          datasets: [{
+            data: dadosFiltrados.map(d => d.valor),
+            backgroundColor: cores.slice(0, dadosFiltrados.length),
+            borderColor: '#ffffff',
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 12, font: { size: 11 } }
+            },
+            tooltip: {
+              callbacks: {
+                label: (item) => `${fmtMoeda(item.raw)} (${fmtPct(item.raw, total)})`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function gerarVisualizacaoRelatorio() {
+      if (usuarioRole !== 'admin') return;
+
+      const inicio = document.getElementById('rel-inicio').value;
+      const fim = document.getElementById('rel-fim').value;
+      if (!inicio || !fim) return;
+
+      const dtIni = new Date(inicio + 'T00:00:00');
+      const dtFim = new Date(fim + 'T00:00:00');
+      const diffMs = Math.max(0, dtFim - dtIni);
+      const diasPeriodo = Math.max(1, Math.floor(diffMs / 86400000) + 1);
+      const semanasPeriodo = diasPeriodo / 7;
+
+      const cxFiltrados = listaFechamentos.filter(c => c.data_fechamento >= inicio && c.data_fechamento <= fim);
+      const pagosFiltrados = listaPagamentos.filter(p =>
+        p.status === 'PAGO' && p.data_pagamento && p.data_pagamento >= inicio && p.data_pagamento <= fim
+      );
+
+      let dinheiro = 0, pix = 0, credito = 0, debito = 0, ifood = 0, food99 = 0, sangrias = 0;
+      cxFiltrados.forEach(c => {
+        dinheiro += Number(c.dinheiro || 0);
+        pix += Number(c.pix || 0);
+        credito += Number(c.credito || 0);
+        debito += Number(c.debito || 0);
+        ifood += Number(c.ifood || 0);
+        food99 += Number(c.food99 || 0);
+        sangrias += Number(c.sangrias_saidas || 0);
+      });
+
+      const totalEntradas = dinheiro + pix + credito + debito + ifood + food99;
+      const mediaPorSemana = totalEntradas / semanasPeriodo;
+
+      let pagoFuncionarios = 0, pagoFornecedores = 0, pagoContasAluguel = 0;
+      const pagosClassificados = pagosFiltrados.map(p => {
+        const grupo = classificarSaida(p);
+        const val = Number(p.valor || 0);
+        if (grupo === 'Funcionários') pagoFuncionarios += val;
+        else if (grupo === 'Contas & Aluguel') pagoContasAluguel += val;
+        else pagoFornecedores += val;
+        return { ...p, grupo };
+      });
+
+      const contasPagas = pagoFuncionarios + pagoFornecedores + pagoContasAluguel;
+      const totalSaidas = sangrias + contasPagas;
+      const saldoFinal = totalEntradas - totalSaidas;
+
+      const hoje = hojeISO();
+      let vencidoAtual = 0, aVencerAtual = 0, assinadaAtual = 0;
+      listaPagamentos.forEach(p => {
+        if (p.status === 'PENDENTE') {
+          if (p.data_vencimento < hoje) vencidoAtual += Number(p.valor || 0);
+          else aVencerAtual += Number(p.valor || 0);
+        }
+      });
+      const ehContaLeriel = (a) => {
+        const nome = (a.funcionarios?.nome || '').toLowerCase();
+        const desc = (a.descricao || '').toLowerCase();
+        return nome.includes('leriel') || desc.includes('leriel');
+      };
+
+      listaAssinada.forEach(a => {
+        if (ehContaLeriel(a)) {
+          assinadaAtual += Number(a.valor || 0);
+        }
+      });
+
+      const aporteLeriel = Math.max(0, parseFloat(document.getElementById('rel-aporte-leriel')?.value || 0));
+      const dividasAbertasAtual = vencidoAtual + aVencerAtual + assinadaAtual + aporteLeriel;
+      // Considera o investimento do Leriel como saída/custo real do período para refletir
+      // que há gastos fora do caixa registrado e evitar saldo líquido positivo artificial.
+      const totalSaidasReais = totalSaidas + aporteLeriel;
+      const saldoAposLeriel = totalEntradas - totalSaidasReais;
+      const deficitPeriodo = saldoAposLeriel < 0 ? Math.abs(saldoAposLeriel) : 0;
+      const totalNegativadoAtual = dividasAbertasAtual + deficitPeriodo;
+
+      document.getElementById('rel-card-entradas').textContent = fmtMoeda(totalEntradas);
+      document.getElementById('rel-card-dias').textContent = `${diasPeriodo} dia(s) selecionado(s)`;
+      document.getElementById('rel-media-semana').textContent = fmtMoeda(mediaPorSemana);
+      document.getElementById('rel-card-semanas').textContent = `${semanasPeriodo.toFixed(1).replace('.', ',')} semana(s)`;
+      document.getElementById('rel-card-saidas').textContent = fmtMoeda(totalSaidas);
+
+      const cardSaldoEl = document.getElementById('rel-card-saldo');
+      cardSaldoEl.textContent = fmtMoeda(saldoAposLeriel);
+      cardSaldoEl.className = saldoAposLeriel >= 0 ? 'text-success' : 'text-danger';
+
+      document.getElementById('rel-dinheiro').textContent = `${fmtMoeda(dinheiro)} (${fmtPct(dinheiro, totalEntradas)})`;
+      document.getElementById('rel-pix').textContent = `${fmtMoeda(pix)} (${fmtPct(pix, totalEntradas)})`;
+      document.getElementById('rel-credito').textContent = `${fmtMoeda(credito)} (${fmtPct(credito, totalEntradas)})`;
+      document.getElementById('rel-debito').textContent = `${fmtMoeda(debito)} (${fmtPct(debito, totalEntradas)})`;
+      document.getElementById('rel-ifood').textContent = `${fmtMoeda(ifood)} (${fmtPct(ifood, totalEntradas)})`;
+      document.getElementById('rel-food99').textContent = `${fmtMoeda(food99)} (${fmtPct(food99, totalEntradas)})`;
+      document.getElementById('rel-total-entradas').textContent = fmtMoeda(totalEntradas);
+
+      document.getElementById('rel-sai-funcionarios').textContent = fmtMoeda(pagoFuncionarios);
+      document.getElementById('rel-sai-fornecedores').textContent = fmtMoeda(pagoFornecedores);
+      document.getElementById('rel-sai-contas').textContent = fmtMoeda(pagoContasAluguel);
+      document.getElementById('rel-sangrias').textContent = fmtMoeda(sangrias);
+      document.getElementById('rel-total-saidas').textContent = fmtMoeda(totalSaidas);
+
+      const saldoEl = document.getElementById('rel-saldo-final');
+      saldoEl.textContent = fmtMoeda(saldoAposLeriel);
+      saldoEl.className = saldoAposLeriel >= 0 ? 'text-success' : 'text-danger';
+
+      document.getElementById('rel-neg-vencido').textContent = fmtMoeda(vencidoAtual);
+      document.getElementById('rel-neg-avencer').textContent = fmtMoeda(aVencerAtual);
+      document.getElementById('rel-neg-assinada').textContent = fmtMoeda(assinadaAtual);
+      document.getElementById('rel-neg-leriel').textContent = fmtMoeda(aporteLeriel);
+      document.getElementById('rel-neg-total-aberto').textContent = fmtMoeda(dividasAbertasAtual);
+
+      const negPeriodoEl = document.getElementById('rel-neg-periodo');
+      negPeriodoEl.textContent = fmtMoeda(saldoAposLeriel);
+      negPeriodoEl.className = saldoAposLeriel >= 0 ? 'text-success' : 'text-danger';
+
+      document.getElementById('rel-neg-geral').textContent = `- ${fmtMoeda(totalNegativadoAtual)}`;
+
+      document.getElementById('tabela-rel-saidas').innerHTML = pagosClassificados.length
+        ? pagosClassificados.map(p => `
+            <tr>
+              <td>${fmtData(p.data_pagamento)}</td>
+              <td><span class="badge badge-prazo">${p.grupo}</span></td>
+              <td><strong>${p.fornecedores?.nome || '-'}</strong></td>
+              <td>${p.descricao || '-'}</td>
+              <td>${p.forma_pagamento || '-'}</td>
+              <td class="text-danger"><strong>${fmtMoeda(p.valor)}</strong></td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="6" style="color: var(--muted);">Nenhuma conta paga registrada neste período.</td></tr>';
+
+      renderizarGraficoPizza(
+        ['Dinheiro', 'Pix', 'Crédito', 'Débito', 'iFood', '99Food'],
+        [dinheiro, pix, credito, debito, ifood, food99],
+        totalEntradas
+      );
+
+      dadosRelatorioAtual = {
+        inicio, fim, diasPeriodo, semanasPeriodo, mediaPorSemana,
+        dinheiro, pix, credito, debito, ifood, food99, totalEntradas,
+        pagoFuncionarios, pagoFornecedores, pagoContasAluguel, sangrias, contasPagas, totalSaidas, saldoFinal,
+        vencidoAtual, aVencerAtual, assinadaAtual, aporteLeriel, dividasAbertasAtual, saldoAposLeriel, deficitPeriodo, totalNegativadoAtual,
+        pagosClassificados
+      };
+    }
+
+    function baixarRelatorioPDF() {
+      if (usuarioRole !== 'admin') return;
+      gerarVisualizacaoRelatorio();
+      if (!dadosRelatorioAtual) return alert('Selecione a data inicial e a data final.');
+
+      const d = dadosRelatorioAtual;
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+
+      doc.setFillColor(30, 41, 59);
+      doc.rect(0, 0, 210, 28, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(13.5);
+      doc.text('RESUMO FINANCEIRO COMPLETO - ENTRADAS, SAIDAS & NEGATIVO', 14, 13);
+      doc.setFontSize(9.2);
+      doc.text(`Periodo: ${fmtData(d.inicio)} ate ${fmtData(d.fim)} (${d.diasPeriodo} dias / ${d.semanasPeriodo.toFixed(1)} sem.) | Emitido em: ${fmtData(hojeISO())}`, 14, 21);
+
+      doc.setTextColor(30, 41, 59);
+      doc.setFontSize(11);
+      doc.text('1. Resumo Geral do Periodo', 14, 37);
+
+      doc.autoTable({
+        startY: 40,
+        head: [['Indicador', 'Valor']],
+        body: [
+          ['Total de Entradas no Periodo', fmtMoeda(d.totalEntradas)],
+          ['Media de Entradas por Semana', fmtMoeda(d.mediaPorSemana)],
+          ['Total de Saidas Pagas no Periodo (Contas + Sangrias)', fmtMoeda(d.totalSaidas)],
+          [{ content: 'SALDO LIQUIDO DO PERIODO (ENTRADAS - SAIDAS)', styles: { fontStyle: 'bold', fillColor: d.saldoFinal >= 0 ? [220, 252, 231] : [254, 226, 226] } },
+           { content: fmtMoeda(d.saldoFinal), styles: { fontStyle: 'bold', fillColor: d.saldoFinal >= 0 ? [220, 252, 231] : [254, 226, 226] } }]
+        ],
+        theme: 'grid',
+        headStyles: { fillColor: [30, 41, 59] },
+        styles: { fontSize: 9.2 }
+      });
+
+      const yEnt = doc.lastAutoTable.finalY + 8;
+      doc.setFontSize(11);
+      doc.text('2. Entradas por Meio de Pagamento e Grafico (%)', 14, yEnt);
+
+      doc.autoTable({
+        startY: yEnt + 3,
+        margin: { right: 95 },
+        head: [['Meio de Pagamento', 'Valor', '%']],
+        body: [
+          ['Dinheiro', fmtMoeda(d.dinheiro), fmtPct(d.dinheiro, d.totalEntradas)],
+          ['Pix', fmtMoeda(d.pix), fmtPct(d.pix, d.totalEntradas)],
+          ['Cartao Credito', fmtMoeda(d.credito), fmtPct(d.credito, d.totalEntradas)],
+          ['Cartao Debito', fmtMoeda(d.debito), fmtPct(d.debito, d.totalEntradas)],
+          ['iFood', fmtMoeda(d.ifood), fmtPct(d.ifood, d.totalEntradas)],
+          ['99Food', fmtMoeda(d.food99), fmtPct(d.food99, d.totalEntradas)],
+          [{ content: 'TOTAL ENTRADAS', styles: { fontStyle: 'bold', fillColor: [220, 252, 231] } },
+           { content: fmtMoeda(d.totalEntradas), styles: { fontStyle: 'bold', fillColor: [220, 252, 231] } },
+           { content: '100,0%', styles: { fontStyle: 'bold', fillColor: [220, 252, 231] } }]
+        ],
+        theme: 'grid',
+        headStyles: { fillColor: [37, 99, 235] },
+        styles: { fontSize: 8.8 }
+      });
+
+      const canvas = document.getElementById('grafico-entradas-pizza');
+      if (canvas) {
+        const imgData = canvas.toDataURL('image/png', 1.0);
+        doc.addImage(imgData, 'PNG', 120, yEnt + 1, 76, 62);
+      }
+
+      const ySaidas = Math.max(doc.lastAutoTable.finalY, yEnt + 66) + 8;
+      doc.setFontSize(11);
+      doc.text('3. Saidas Pagas no Periodo (Funcionarios, Fornecedores, Contas & Aluguel)', 14, ySaidas);
+
+      doc.autoTable({
+        startY: ySaidas + 3,
+        head: [['Grupo de Saida', 'Valor Pago']],
+        body: [
+          ['Funcionarios (Salarios / Diarias / Vales)', fmtMoeda(d.pagoFuncionarios)],
+          ['Fornecedores (Insumos / Embalagens / Outros)', fmtMoeda(d.pagoFornecedores)],
+          ['Contas Fixas & Aluguel', fmtMoeda(d.pagoContasAluguel)],
+          ['Sangrias / Saidas de Caixa', fmtMoeda(d.sangrias)],
+          ['Conta / Investimento do Leriel (Ingredientes)', fmtMoeda(d.aporteLeriel)],
+          [{ content: 'TOTAL DE SAIDAS (INCL. LERIEL)', styles: { fontStyle: 'bold', fillColor: [254, 226, 226] } },
+           { content: fmtMoeda(d.totalSaidas + d.aporteLeriel), styles: { fontStyle: 'bold', fillColor: [254, 226, 226] } }]
+        ],
+        theme: 'grid',
+        headStyles: { fillColor: [220, 38, 38] },
+        styles: { fontSize: 9.2 }
+      });
+
+      const yNeg = doc.lastAutoTable.finalY + 8;
+      doc.setFontSize(11);
+      doc.setTextColor(220, 38, 38);
+      doc.text('4. Posicao Atual - Quanto Estamos Negativados no Momento', 14, yNeg);
+      doc.setTextColor(30, 41, 59);
+
+      doc.autoTable({
+        startY: yNeg + 3,
+        head: [['Descricao', 'Valor']],
+        body: [
+          ['Contas Vencidas em Aberto (hoje)', fmtMoeda(d.vencidoAtual)],
+          ['Contas a Vencer no Prazo', fmtMoeda(d.aVencerAtual)],
+          ['Conta Assinada do Leriel (em aberto)', fmtMoeda(d.assinadaAtual)],
+          ['Conta / Investimento do Leriel (Ingredientes)', fmtMoeda(d.aporteLeriel)],
+          ['Resultado do Periodo (apos Leriel)', fmtMoeda(d.saldoAposLeriel)],
+          [{ content: 'TOTAL NEGATIVADO ATUAL', styles: { fontStyle: 'bold', fillColor: [254, 226, 226], textColor: [220, 38, 38] } },
+           { content: `- ${fmtMoeda(d.totalNegativadoAtual)}`, styles: { fontStyle: 'bold', fillColor: [254, 226, 226], textColor: [220, 38, 38] } }]
+        ],
+        theme: 'grid',
+        headStyles: { fillColor: [185, 28, 28] },
+        styles: { fontSize: 9.2 }
+      });
+
+      if (d.pagosClassificados.length > 0) {
+        doc.addPage();
+        doc.setFontSize(12);
+        doc.text('5. Detalhamento das Contas Pagas no Periodo', 14, 18);
+
+        doc.autoTable({
+          startY: 22,
+          head: [['Data Pagto.', 'Grupo', 'Credor / Fornecedor', 'Observacao', 'Forma', 'Valor']],
+          body: d.pagosClassificados.map(p => [
+            fmtData(p.data_pagamento),
+            p.grupo,
+            p.fornecedores?.nome || '-',
+            p.descricao || '-',
+            p.forma_pagamento || '-',
+            fmtMoeda(p.valor)
+          ]),
+          theme: 'striped',
+          headStyles: { fillColor: [51, 65, 85] },
+          styles: { fontSize: 8.3 }
+        });
+      }
+
+      doc.save(`resumo-financeiro_${d.inicio}_a_${d.fim}.pdf`);
+    }
+
+    // FORNECEDORES
+    document.getElementById('form-fornecedor').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        nome: document.getElementById('forn-nome').value.trim().toUpperCase(),
+        categoria: document.getElementById('forn-categoria').value,
+        chave_pix: document.getElementById('forn-pix').value.trim(),
+        cnpj_cpf: document.getElementById('forn-doc').value.trim()
+      };
+      const { error } = await sb.from('fornecedores').insert([payload]);
+      if (error) return alert('Erro: ' + error.message);
+      e.target.reset();
+      carregarTudo();
+    });
+
+    function renderizarFornecedores() {
+      document.getElementById('tabela-fornecedores').innerHTML = listaFornecedores.map(f => `
+        <tr>
+          <td><strong>${f.nome}</strong></td>
+          <td>${f.categoria || '-'}</td>
+          <td>${f.chave_pix || '-'}</td>
+          <td>${f.cnpj_cpf || '-'}</td>
+        </tr>
+      `).join('');
+    }
+
+    // PAGAMENTOS
+    document.getElementById('form-pagamento').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        fornecedor_id: document.getElementById('pag-fornecedor').value,
+        valor: parseFloat(document.getElementById('pag-valor').value),
+        data_vencimento: document.getElementById('pag-vencimento').value,
+        forma_pagamento: document.getElementById('pag-forma').value,
+        descricao: document.getElementById('pag-desc').value.trim(),
+        status: 'PENDENTE'
+      };
+      const { error } = await sb.from('pagamentos').insert([payload]);
+      if (error) return alert('Erro: ' + error.message);
+      document.getElementById('pag-valor').value = '';
+      document.getElementById('pag-desc').value = '';
+      carregarTudo();
+    });
+
+    function limparFiltrosPagamentos() {
+      document.getElementById('filtro-status').value = 'PENDENTES';
+      document.getElementById('filtro-fornecedor').value = '';
+      document.getElementById('filtro-data-venc').value = '';
+      document.getElementById('filtro-ordem-data').value = 'ASC';
+      renderizarPagamentos();
+    }
+
+    function renderizarPagamentos() {
+      const hoje = hojeISO();
+      const filtroStatus = document.getElementById('filtro-status').value;
+      const filtroForn = document.getElementById('filtro-fornecedor').value;
+      const filtroDataVenc = document.getElementById('filtro-data-venc').value;
+      const ordemData = document.getElementById('filtro-ordem-data').value;
+
+      const filtrados = listaPagamentos
+        .filter(p => {
+          if (filtroForn && p.fornecedor_id !== filtroForn) return false;
+          if (filtroDataVenc && p.data_vencimento !== filtroDataVenc) return false;
+          if (filtroStatus === 'PENDENTES') return p.status === 'PENDENTE';
+          if (filtroStatus === 'VENCIDOS') return p.status === 'PENDENTE' && p.data_vencimento < hoje;
+          if (filtroStatus === 'PAGO') return p.status === 'PAGO';
+          return true;
+        })
+        .sort((a, b) => {
+          const cmp = (a.data_vencimento || '').localeCompare(b.data_vencimento || '');
+          return ordemData === 'DESC' ? -cmp : cmp;
+        });
+
+      document.getElementById('tabela-pagamentos').innerHTML = filtrados.map(p => {
+        let badge = '';
+        if (p.status === 'PAGO') badge = `<span class="badge badge-pago">PAGO (${fmtData(p.data_pagamento)})</span>`;
+        else if (p.data_vencimento < hoje) badge = `<span class="badge badge-vencido">VENCIDO</span>`;
+        else if (p.data_vencimento === hoje) badge = `<span class="badge badge-hoje">VENCE HOJE</span>`;
+        else badge = `<span class="badge badge-prazo">A VENCER</span>`;
+
+        const btnPago = p.status === 'PENDENTE'
+          ? `<button class="btn-success btn-sm" onclick="darBaixa('${p.id}')">✓ Marcar como Pago</button>`
+          : '';
+
+        return `
+          <tr>
+            <td><strong>${fmtData(p.data_vencimento)}</strong></td>
+            <td>${badge}</td>
+            <td>${p.fornecedores?.nome || '-'}</td>
+            <td>${p.descricao || '-'}</td>
+            <td>${p.forma_pagamento || '-'}</td>
+            <td><strong>${fmtMoeda(p.valor)}</strong></td>
+            <td>
+              <div class="acoes-cell">
+                ${btnPago}
+                <button class="btn-danger btn-sm" onclick="excluirPagamento('${p.id}')">✕ Excluir</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function darBaixa(id) {
+      const { error } = await sb.from('pagamentos').update({ status: 'PAGO', data_pagamento: hojeISO() }).eq('id', id);
+      if (error) return alert('Erro: ' + error.message);
+      carregarTudo();
+    }
+
+    async function excluirPagamento(id) {
+      if (!confirm('Excluir este lançamento?')) return;
+      const { error } = await sb.from('pagamentos').delete().eq('id', id);
+      if (error) return alert('Erro: ' + error.message);
+      carregarTudo();
+    }
+
+    // CREDORES
+    function renderizarCredores() {
+      const hoje = hojeISO();
+      const mapa = {};
+
+      listaPagamentos.filter(p => p.status === 'PENDENTE').forEach(p => {
+        const nome = p.fornecedores?.nome || 'Sem Fornecedor';
+        if (!mapa[nome]) mapa[nome] = { qtd: 0, qtdVenc: 0, valVenc: 0, valTotal: 0 };
+        const val = Number(p.valor);
+        mapa[nome].qtd += 1;
+        mapa[nome].valTotal += val;
+        if (p.data_vencimento < hoje) {
+          mapa[nome].qtdVenc += 1;
+          mapa[nome].valVenc += val;
+        }
+      });
+
+      const linhas = Object.entries(mapa).sort((a, b) => b[1].valTotal - a[1].valTotal);
+      document.getElementById('tabela-credores').innerHTML = linhas.map(([nome, info]) => `
+        <tr>
+          <td><strong>${nome}</strong></td>
+          <td>${info.qtd} título(s)</td>
+          <td>${info.qtdVenc > 0 ? `<span class="badge badge-vencido">${info.qtdVenc} vencido(s)</span>` : '0'}</td>
+          <td class="text-danger">${fmtMoeda(info.valVenc)}</td>
+          <td><strong>${fmtMoeda(info.valTotal)}</strong></td>
+        </tr>
+      `).join('');
+    }
+
+    // FECHAMENTO DE CAIXA + ENVIO VIA WHATSAPP
+    function montarMensagemFechamento(payload, totalBruto, totalLiquido) {
+      return [
+        `🧾 *FECHAMENTO DE CAIXA - ${fmtData(payload.data_fechamento)}*`,
+        `👤 Operador: ${usuarioEmailAtual || 'Não identificado'}`,
+        ``,
+        `💵 Dinheiro: ${fmtMoeda(payload.dinheiro)}`,
+        `💠 Pix: ${fmtMoeda(payload.pix)}`,
+        `💳 Crédito: ${fmtMoeda(payload.credito)}`,
+        `💳 Débito: ${fmtMoeda(payload.debito)}`,
+        `🛵 iFood: ${fmtMoeda(payload.ifood)}`,
+        `🛵 99Food: ${fmtMoeda(payload.food99)}`,
+        ``,
+        `📥 *Total Bruto:* ${fmtMoeda(totalBruto)}`,
+        `📤 *Sangrias / Saídas:* - ${fmtMoeda(payload.sangrias_saidas)}`,
+        `✅ *TOTAL LÍQUIDO:* *${fmtMoeda(totalLiquido)}*`,
+        payload.observacoes ? `📝 Obs.: ${payload.observacoes}` : ''
+      ].filter(Boolean).join('\n');
+    }
+
+    function dispararWhatsAppFechamento(payload) {
+      if (!WHATSAPP_DESTINO) return '';
+      const totalBruto = payload.dinheiro + payload.pix + payload.credito + payload.debito + payload.ifood + payload.food99;
+      const totalLiquido = totalBruto - payload.sangrias_saidas;
+      const texto = montarMensagemFechamento(payload, totalBruto, totalLiquido);
+      const linkWhats = `https://wa.me/${WHATSAPP_DESTINO}?text=${encodeURIComponent(texto)}`;
+      window.open(linkWhats, '_blank');
+      return linkWhats;
+    }
+
+    document.getElementById('form-caixa').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msgEl = document.getElementById('op-caixa-msg');
+      msgEl.className = 'feedback-msg';
+      msgEl.textContent = 'Salvando fechamento...';
+
+      const dataRelogio = hojeISO();
+      const dataEscolhida = document.getElementById('cx-data').value || dataRelogio;
+
+      const payload = {
+        data_fechamento: usuarioRole === 'admin' ? dataEscolhida : dataRelogio,
+        unidade: 'Matriz',
+        dinheiro: parseFloat(document.getElementById('cx-dinheiro').value || 0),
+        pix: parseFloat(document.getElementById('cx-pix').value || 0),
+        credito: parseFloat(document.getElementById('cx-credito').value || 0),
+        debito: parseFloat(document.getElementById('cx-debito').value || 0),
+        ifood: parseFloat(document.getElementById('cx-ifood').value || 0),
+        food99: parseFloat(document.getElementById('cx-food99').value || 0),
+        sangrias_saidas: parseFloat(document.getElementById('cx-sangrias').value || 0),
+        observacoes: document.getElementById('cx-obs').value.trim()
+      };
+
+      const { error } = await sb.from('fechamentos_caixa').insert([payload]);
+      if (error) {
+        msgEl.className = 'feedback-msg text-danger';
+        msgEl.textContent = 'Erro ao salvar: ' + error.message;
+        return;
+      }
+
+      const linkWhats = dispararWhatsAppFechamento(payload);
+
+      e.target.reset();
+      sincronizarDataCaixaPorPerfil();
+      msgEl.className = 'feedback-msg text-success';
+
+      let htmlRetorno = `✓ Fechamento salvo com sucesso!`;
+      if (linkWhats) {
+        htmlRetorno += ` <a href="${linkWhats}" target="_blank" style="margin-left:8px; text-decoration:underline; font-weight:700; color:#15803d;">📲 Enviar no WhatsApp</a>`;
+      }
+      msgEl.innerHTML = htmlRetorno;
+
+      if (usuarioRole === 'admin') carregarTudo();
+    });
+
+    function renderizarCaixa() {
+      const isAdmin = usuarioRole === 'admin';
+      document.getElementById('tabela-caixa').innerHTML = listaFechamentos.map(c => {
+        const btnEditar = isAdmin
+          ? `<button class="btn-outline btn-sm" onclick="abrirModalEditarCaixa('${c.id}')">✎ Editar</button>`
+          : '';
+        return `
+          <tr>
+            <td><strong>${fmtData(c.data_fechamento)}</strong></td>
+            <td>${fmtMoeda(c.dinheiro)}</td>
+            <td>${fmtMoeda(c.pix)}</td>
+            <td>${fmtMoeda(c.credito)}</td>
+            <td>${fmtMoeda(c.debito)}</td>
+            <td>${fmtMoeda(c.ifood)}</td>
+            <td>${fmtMoeda(c.food99)}</td>
+            <td class="text-danger">- ${fmtMoeda(c.sangrias_saidas)}</td>
+            <td class="text-success"><strong>${fmtMoeda(c.total_liquido)}</strong></td>
+            <td>${c.observacoes || '-'}</td>
+            <td>
+              <div class="acoes-cell">
+                ${btnEditar}
+                <button class="btn-danger btn-sm" onclick="excluirCaixa('${c.id}')">✕ Excluir</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function excluirCaixa(id) {
+      if (!confirm('Excluir este fechamento?')) return;
+      const { error } = await sb.from('fechamentos_caixa').delete().eq('id', id);
+      if (error) return alert('Erro: ' + error.message);
+      carregarTudo();
+    }
+
+    // FUNCIONÁRIOS & CONTA ASSINADA
+    document.getElementById('form-funcionario').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        nome: document.getElementById('func-nome').value.trim().toUpperCase(),
+        cargo: document.getElementById('func-cargo').value.trim(),
+        unidade: 'Matriz'
+      };
+      const { error } = await sb.from('funcionarios').insert([payload]);
+      if (error) return alert('Erro: ' + error.message);
+      e.target.reset();
+      carregarTudo();
+    });
+
+    document.getElementById('form-assinada').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msgEl = document.getElementById('op-assinada-msg');
+      msgEl.className = 'feedback-msg';
+      msgEl.textContent = 'Lançando na conta assinada...';
+
+      const payload = {
+        funcionario_id: document.getElementById('ass-funcionario').value,
+        valor: parseFloat(document.getElementById('ass-valor').value),
+        data_lancamento: document.getElementById('ass-data').value,
+        descricao: document.getElementById('ass-desc').value.trim(),
+        zerado: false
+      };
+
+      const { error } = await sb.from('conta_assinada_lancamentos').insert([payload]);
+      if (error) {
+        msgEl.className = 'feedback-msg text-danger';
+        msgEl.textContent = 'Erro ao lançar: ' + error.message;
+        return;
+      }
+
+      document.getElementById('ass-valor').value = '';
+      document.getElementById('ass-desc').value = '';
+      msgEl.className = 'feedback-msg text-success';
+      msgEl.textContent = '✓ Valor lançado na conta assinada!';
+      setTimeout(() => { msgEl.textContent = ''; }, 3500);
+
+      if (usuarioRole === 'admin') carregarTudo();
+    });
+
+    function renderizarAssinada() {
+      const resumo = {};
+
+      listaFuncionarios.forEach(f => {
+        resumo[f.id] = { id: f.id, nome: f.nome, qtd: 0, total: 0 };
+      });
+
+      listaAssinada.forEach(item => {
+        const fid = item.funcionario_id;
+        if (!resumo[fid]) {
+          resumo[fid] = { id: fid, nome: item.funcionarios?.nome || 'Funcionário', qtd: 0, total: 0 };
+        }
+        resumo[fid].qtd += 1;
+        resumo[fid].total += Number(item.valor);
+      });
+
+      const linhasResumo = Object.values(resumo).sort((a, b) => b.total - a.total);
+      document.getElementById('tabela-resumo-assinada').innerHTML = linhasResumo.map(r => `
+        <tr>
+          <td><strong>${r.nome}</strong></td>
+          <td>${r.qtd} lançamento(s)</td>
+          <td class="${r.total > 0 ? 'text-danger' : 'text-success'}"><strong>${fmtMoeda(r.total)}</strong></td>
+          <td>
+            ${r.total > 0
+              ? `<button class="btn-warning btn-sm" onclick="resetarContaAssinada('${r.id}', '${r.nome.replace(/'/g, "\\'")}', ${r.total})">↺ Resetar Conta</button>`
+              : '<span style="color: var(--muted);">Zerada</span>'
+            }
+          </td>
+        </tr>
+      `).join('');
+
+      document.getElementById('tabela-extrato-assinada').innerHTML = listaAssinada.map(item => `
+        <tr>
+          <td>${fmtData(item.data_lancamento)}</td>
+          <td><strong>${item.funcionarios?.nome || '-'}</strong></td>
+          <td>${item.descricao || '-'}</td>
+          <td><strong>${fmtMoeda(item.valor)}</strong></td>
+          <td><button class="btn-danger btn-sm" onclick="excluirLancamentoAssinado('${item.id}')">✕ Excluir</button></td>
+        </tr>
+      `).join('');
+    }
+
+    async function resetarContaAssinada(funcionarioId, nomeFunc, totalAtual) {
+      if (!confirm(`Resetar a conta assinada de ${nomeFunc} no valor de ${fmtMoeda(totalAtual)}?`)) return;
+      const { error } = await sb
+        .from('conta_assinada_lancamentos')
+        .update({ zerado: true, zerado_em: new Date().toISOString() })
+        .eq('funcionario_id', funcionarioId)
+        .eq('zerado', false);
+
+      if (error) return alert('Erro ao resetar: ' + error.message);
+      carregarTudo();
+    }
+
+    async function excluirLancamentoAssinado(id) {
+      if (!confirm('Excluir este lançamento da conta assinada?')) return;
+      const { error } = await sb.from('conta_assinada_lancamentos').delete().eq('id', id);
+      if (error) return alert('Erro: ' + error.message);
+      carregarTudo();
+    }
+
+    // RESUMO WHATSAPP (CONTAS PENDENTES)
+    function copiarResumoWhatsApp() {
+      const pendentes = listaPagamentos.filter(p => p.status === 'PENDENTE');
+      if (!pendentes.length) return alert('Não há pagamentos pendentes para exportar.');
+
+      const porDia = {};
+      let totalGeral = 0;
+
+      pendentes.forEach(p => {
+        const diaMes = fmtData(p.data_vencimento).slice(0, 5);
+        if (!porDia[diaMes]) porDia[diaMes] = [];
+        porDia[diaMes].push(`${p.fornecedores?.nome || 'CREDOR'}: ${fmtMoeda(p.valor)}`);
+        totalGeral += Number(p.valor);
+      });
+
+      let texto = `📋 *RELATÓRIO DE PAGAMENTOS PENDENTES*\n\n`;
+      for (const [dia, itens] of Object.entries(porDia)) {
+        texto += `📅 *${dia}* — ${itens.join(' | ')}\n\n`;
+      }
+      texto += `---\n🧮 *TOTAL PENDENTE:* *${fmtMoeda(totalGeral)}*`;
+
+      navigator.clipboard.writeText(texto).then(() => {
+        alert('Resumo copiado para a área de transferência!');
+      });
+    }
+
+    // REPASSES SEMANAIS (QUARTA-FEIRA) & CONCILIAÇÃO
+    function calcularSemanasDoMes(anoMes) {
+      if (!anoMes) return [];
+      const [ano, mes] = anoMes.split('-').map(Number);
+      const ultimoDia = new Date(ano, mes, 0).getDate();
+      const semanas = [];
+      let num = 1;
+      for (let dia = 1; dia <= ultimoDia; dia += 7) {
+        const fim = Math.min(ultimoDia, dia + 6);
+        const iniStr = `${ano}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+        const fimStr = `${ano}-${String(mes).padStart(2, '0')}-${String(fim).padStart(2, '0')}`;
+        // Encontra a quarta-feira dentro do intervalo da semana (ou o último dia do intervalo)
+        let quartaStr = fimStr;
+        for (let d = dia; d <= fim; d++) {
+          const dt = new Date(ano, mes - 1, d);
+          if (dt.getDay() === 3) {
+            quartaStr = `${ano}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            break;
+          }
+        }
+        semanas.push({
+          numero: num,
+          label: `Semana ${num} (${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')} a ${String(fim).padStart(2, '0')}/${String(mes).padStart(2, '0')})`,
+          dataSugerida: quartaStr
+        });
+        num++;
+      }
+      return semanas;
+    }
+
+    function atualizarSemanasDoMes() {
+      const mes = document.getElementById('rep-mes').value;
+      const sel = document.getElementById('rep-semana');
+      const semanas = calcularSemanasDoMes(mes);
+      sel.innerHTML = semanas.map(s =>
+        `<option value="${s.numero}" data-data="${s.dataSugerida}">${s.label}</option>`
+      ).join('');
+      preencherDatasSemana();
+    }
+
+    function preencherDatasSemana() {
+      const sel = document.getElementById('rep-semana');
+      const opt = sel.options[sel.selectedIndex];
+      if (opt && opt.dataset.data) {
+        document.getElementById('rep-data').value = opt.dataset.data;
+      }
+    }
+
+    document.getElementById('form-repasse').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msgEl = document.getElementById('rep-msg');
+      msgEl.className = 'feedback-msg';
+      msgEl.textContent = 'Salvando repasse semanal...';
+
+      const payload = {
+        mes_referencia: document.getElementById('rep-mes').value,
+        semana_numero: parseInt(document.getElementById('rep-semana').value, 10),
+        data_pagamento: document.getElementById('rep-data').value,
+        food99: parseFloat(document.getElementById('rep-food99').value || 0),
+        ifood: parseFloat(document.getElementById('rep-ifood').value || 0),
+        credito: parseFloat(document.getElementById('rep-credito').value || 0),
+        debito: parseFloat(document.getElementById('rep-debito').value || 0),
+        alelo: parseFloat(document.getElementById('rep-alelo').value || 0),
+        pluxee: parseFloat(document.getElementById('rep-pluxee').value || 0),
+        pix: parseFloat(document.getElementById('rep-pix').value || 0),
+        dinheiro: parseFloat(document.getElementById('rep-dinheiro').value || 0),
+        observacoes: document.getElementById('rep-obs').value.trim()
+      };
+
+      const { error } = await sb.from('fechamento_mensal').insert([payload]);
+      if (error) {
+        msgEl.className = 'feedback-msg text-danger';
+        msgEl.textContent = 'Erro ao salvar: ' + error.message;
+        return;
+      }
+
+      ['rep-food99','rep-ifood','rep-credito','rep-debito','rep-alelo','rep-pluxee','rep-pix','rep-dinheiro'].forEach(id => {
+        document.getElementById(id).value = '0';
+      });
+      document.getElementById('rep-obs').value = '';
+      msgEl.className = 'feedback-msg text-success';
+      msgEl.textContent = '✓ Repasse semanal salvo!';
+      await carregarTudo();
+    });
+
+    function renderizarRepasses() {
+      const tbody = document.getElementById('tabela-repasses');
+      if (!tbody) return;
+      const mesFiltro = document.getElementById('rep-filtro-mes').value || hojeISO().slice(0, 7);
+      const semanas = calcularSemanasDoMes(mesFiltro);
+      const itensMes = listaRepasses.filter(r => r.mes_referencia === mesFiltro);
+
+      let totalEntradasMes = 0;
+      const rows = semanas.map(sem => {
+        const reg = itensMes.find(r => Number(r.semana_numero) === sem.numero);
+        if (!reg) {
+          return `
+            <tr style="color: var(--muted);">
+              <td><strong>${sem.label}</strong></td>
+              <td>${fmtData(sem.dataSugerida)}</td>
+              <td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td>
+              <td><strong>R$ 0,00</strong></td>
+              <td>Aguardando lançamento</td>
+              <td>-</td>
+            </tr>
+          `;
+        }
+        const total = Number(reg.food99||0) + Number(reg.ifood||0) + Number(reg.credito||0) +
+          Number(reg.debito||0) + Number(reg.alelo||0) + Number(reg.pluxee||0) +
+          Number(reg.pix||0) + Number(reg.dinheiro||0);
+        totalEntradasMes += total;
+        return `
+          <tr>
+            <td><strong>${sem.label}</strong></td>
+            <td>${fmtData(reg.data_pagamento)}</td>
+            <td>${fmtMoeda(reg.food99)}</td>
+            <td>${fmtMoeda(reg.ifood)}</td>
+            <td>${fmtMoeda(reg.credito)}</td>
+            <td>${fmtMoeda(reg.debito)}</td>
+            <td>${fmtMoeda(reg.alelo)}</td>
+            <td>${fmtMoeda(reg.pluxee)}</td>
+            <td>${fmtMoeda(reg.pix)}</td>
+            <td>${fmtMoeda(reg.dinheiro)}</td>
+            <td class="text-success"><strong>${fmtMoeda(total)}</strong></td>
+            <td>${reg.observacoes || '-'}</td>
+            <td><button class="btn-danger btn-sm" onclick="excluirRepasse('${reg.id}')">✕</button></td>
+          </tr>
+        `;
+      });
+
+      tbody.innerHTML = rows.join('');
+
+      const inicioMes = `${mesFiltro}-01`;
+      const [ano, mes] = mesFiltro.split('-').map(Number);
+      const ultimoDia = new Date(ano, mes, 0).getDate();
+      const fimMes = `${mesFiltro}-${String(ultimoDia).padStart(2, '0')}`;
+
+      const pagosMes = listaPagamentos.filter(p =>
+        p.status === 'PAGO' && p.data_pagamento && p.data_pagamento >= inicioMes && p.data_pagamento <= fimMes
+      );
+      const totalSaidasMes = pagosMes.reduce((acc, p) => acc + Number(p.valor || 0), 0);
+      const aporteLeriel = Math.max(0, parseFloat(document.getElementById('rel-aporte-leriel')?.value || 0));
+      const saldoConciliado = totalEntradasMes - totalSaidasMes - aporteLeriel;
+
+      document.getElementById('rep-card-entradas').textContent = fmtMoeda(totalEntradasMes);
+      document.getElementById('rep-card-saidas').textContent = fmtMoeda(totalSaidasMes);
+      document.getElementById('rep-card-leriel').textContent = fmtMoeda(aporteLeriel);
+      const elSaldo = document.getElementById('rep-card-saldo');
+      elSaldo.textContent = fmtMoeda(saldoConciliado);
+      elSaldo.className = saldoConciliado >= 0 ? 'text-success' : 'text-danger';
+    }
+
+    async function excluirRepasse(id) {
+      if (!confirm('Excluir este repasse semanal?')) return;
+      const { error } = await sb.from('fechamento_mensal').delete().eq('id', id);
+      if (error) return alert('Erro: ' + error.message);
+      await carregarTudo();
+    }
+
+    verificarSessao();
   </script>
 </body>
 </html>
