@@ -699,20 +699,12 @@
             <input type="number" step="0.01" inputmode="decimal" id="rep-food99" value="48441.83" />
           </div>
           <div class="field">
-            <label>iFood (R$)</label>
+            <label>iFood (Repasse R$)</label>
             <input type="number" step="0.01" inputmode="decimal" id="rep-ifood" value="7210.49" />
-          </div>
-          <div class="field">
-            <label>Cielo Bruto (R$)</label>
-            <input type="number" step="0.01" inputmode="decimal" id="rep-credito" value="11744.53" />
           </div>
           <div class="field">
             <label>Cielo Líquido (R$)</label>
             <input type="number" step="0.01" inputmode="decimal" id="rep-debito" value="11485.84" />
-          </div>
-          <div class="field">
-            <label>Conc. iFood Guilhermo (R$)</label>
-            <input type="number" step="0.01" inputmode="decimal" id="rep-alelo" value="1769.76" />
           </div>
           <div class="field">
             <label>Pluxee / Outros (R$)</label>
@@ -781,9 +773,7 @@
                 <th>Status</th>
                 <th>99Food</th>
                 <th>iFood</th>
-                <th>Cielo Bruto</th>
                 <th>Cielo Líq.</th>
-                <th>Conc. iFood</th>
                 <th>Total Ref.</th>
                 <th>Obs.</th>
                 <th>Ação</th>
@@ -2016,16 +2006,13 @@
         : `${competencia}-${String(ultimoDia).padStart(2, '0')}`;
 
       const repasse99 = parseFloat(document.getElementById('rep-food99').value || 0);
-      const vendasIfood = parseFloat(document.getElementById('rep-ifood').value || 0);
-      const brutoCielo = parseFloat(document.getElementById('rep-credito').value || 0);
+      const ifoodTotal = parseFloat(document.getElementById('rep-ifood').value || 0);
       const liqCielo = parseFloat(document.getElementById('rep-debito').value || 0);
-      const concIfood = parseFloat(document.getElementById('rep-alelo').value || 0);
       const outros = parseFloat(document.getElementById('rep-pluxee').value || 0);
       const pix = parseFloat(document.getElementById('rep-pix').value || 0);
       const dinheiro = parseFloat(document.getElementById('rep-dinheiro').value || 0);
 
-      const totalBruto = repasse99 + brutoCielo + vendasIfood + outros + pix + dinheiro;
-      const totalLiquido = repasse99 + liqCielo + concIfood + outros + pix + dinheiro;
+      const totalConsolidado = repasse99 + ifoodTotal + liqCielo + outros + pix + dinheiro;
 
       const payload = {
         competencia,
@@ -2037,13 +2024,13 @@
         pedidos_99food: parseInt(document.getElementById('rep-qtd-99')?.value || 0, 10),
         repasse_99food: repasse99,
         vendas_cielo: parseInt(document.getElementById('rep-qtd-cielo')?.value || 0, 10),
-        bruto_cielo: brutoCielo,
+        bruto_cielo: liqCielo,
         liquido_cielo: liqCielo,
         pedidos_ifood: parseInt(document.getElementById('rep-qtd-ifood')?.value || 0, 10),
-        vendas_ifood: vendasIfood,
-        repasse_conc_ifood_guilhermo: concIfood,
-        total_referencia_bruto: totalBruto,
-        total_referencia_liquido: totalLiquido,
+        vendas_ifood: ifoodTotal,
+        repasse_conc_ifood_guilhermo: 0,
+        total_referencia_bruto: totalConsolidado,
+        total_referencia_liquido: totalConsolidado,
         observacao: document.getElementById('rep-obs').value.trim()
       };
 
@@ -2073,11 +2060,10 @@
 
       let totalEntradasMes = 0;
       const rows = itens.map(reg => {
-        const totalRef = Number(reg.total_referencia_bruto || (
-          Number(reg.repasse_99food || 0) +
-          Number(reg.bruto_cielo || 0) +
-          Number(reg.vendas_ifood || 0)
-        ));
+        const ifoodCombinado = Number(reg.vendas_ifood || 0);
+        const cieloLiquido = Number(reg.liquido_cielo || reg.bruto_cielo || 0);
+        const repasse99 = Number(reg.repasse_99food || 0);
+        const totalRef = Number(reg.total_referencia_liquido || (repasse99 + ifoodCombinado + cieloLiquido));
         totalEntradasMes += totalRef;
         const statusBadge = reg.status_fechamento === 'fechado'
           ? '<span class="badge badge-pago">FECHADO</span>'
@@ -2087,11 +2073,9 @@
             <td><strong>${reg.competencia || '-'}</strong></td>
             <td>${fmtData(reg.data_pagamento || reg.periodo_fim)}</td>
             <td>${statusBadge}</td>
-            <td>${fmtMoeda(reg.repasse_99food)}</td>
-            <td>${fmtMoeda(reg.vendas_ifood)}</td>
-            <td>${fmtMoeda(reg.bruto_cielo)}</td>
-            <td>${fmtMoeda(reg.liquido_cielo)}</td>
-            <td>${fmtMoeda(reg.repasse_conc_ifood_guilhermo)}</td>
+            <td>${fmtMoeda(repasse99)}</td>
+            <td>${fmtMoeda(ifoodCombinado)}</td>
+            <td>${fmtMoeda(cieloLiquido)}</td>
             <td class="text-success"><strong>${fmtMoeda(totalRef)}</strong></td>
             <td>${reg.observacao || '-'}</td>
             <td><button class="btn-danger btn-sm" onclick="excluirRepasse('${reg.id}')">✕</button></td>
@@ -2101,7 +2085,7 @@
 
       tbody.innerHTML = rows.length
         ? rows.join('')
-        : '<tr><td colspan="11" style="color: var(--muted);">Nenhum fechamento mensal encontrado para o filtro selecionado.</td></tr>';
+        : '<tr><td colspan="9" style="color: var(--muted);">Nenhum fechamento mensal encontrado para o filtro selecionado.</td></tr>';
 
       const refMes = mesFiltro || hojeISO().slice(0, 7);
       const inicioMes = `${refMes}-01`;
