@@ -1941,6 +1941,17 @@
     }
 
     // REPASSES SEMANAIS (QUARTA-FEIRA) & CONCILIAÇÃO
+    function preencherDataMensal() {
+      const mes = document.getElementById('rep-mes')?.value;
+      const dataInput = document.getElementById('rep-data');
+      if (!mes || !dataInput) return;
+      if (!dataInput.value) {
+        const [ano, m] = mes.split('-').map(Number);
+        const ultimoDia = new Date(ano, m, 0).getDate();
+        dataInput.value = `${ano}-${String(m).padStart(2, '0')}-${String(ultimoDia).padStart(2, '0')}`;
+      }
+    }
+
     function calcularSemanasDoMes(anoMes) {
       if (!anoMes) return [];
       const [ano, mes] = anoMes.split('-').map(Number);
@@ -1992,90 +2003,111 @@
       e.preventDefault();
       const msgEl = document.getElementById('rep-msg');
       msgEl.className = 'feedback-msg';
-      msgEl.textContent = 'Salvando repasse semanal...';
+      msgEl.textContent = 'Salvando repasse mensal...';
+
+      const competencia = document.getElementById('rep-mes').value;
+      const dataPagamento = document.getElementById('rep-data').value || hojeISO();
+      const statusFechamento = document.getElementById('rep-status')?.value || 'parcial';
+      const [ano, m] = competencia.split('-').map(Number);
+      const ultimoDia = new Date(ano, m, 0).getDate();
+      const periodoInicio = `${competencia}-01`;
+      const periodoFim = dataPagamento <= `${competencia}-${String(ultimoDia).padStart(2, '0')}`
+        ? dataPagamento
+        : `${competencia}-${String(ultimoDia).padStart(2, '0')}`;
+
+      const repasse99 = parseFloat(document.getElementById('rep-food99').value || 0);
+      const vendasIfood = parseFloat(document.getElementById('rep-ifood').value || 0);
+      const brutoCielo = parseFloat(document.getElementById('rep-credito').value || 0);
+      const liqCielo = parseFloat(document.getElementById('rep-debito').value || 0);
+      const concIfood = parseFloat(document.getElementById('rep-alelo').value || 0);
+      const outros = parseFloat(document.getElementById('rep-pluxee').value || 0);
+      const pix = parseFloat(document.getElementById('rep-pix').value || 0);
+      const dinheiro = parseFloat(document.getElementById('rep-dinheiro').value || 0);
+
+      const totalBruto = repasse99 + brutoCielo + vendasIfood + outros + pix + dinheiro;
+      const totalLiquido = repasse99 + liqCielo + concIfood + outros + pix + dinheiro;
 
       const payload = {
-        mes_referencia: document.getElementById('rep-mes').value,
-        semana_numero: parseInt(document.getElementById('rep-semana').value, 10),
-        data_pagamento: document.getElementById('rep-data').value,
-        food99: parseFloat(document.getElementById('rep-food99').value || 0),
-        ifood: parseFloat(document.getElementById('rep-ifood').value || 0),
-        credito: parseFloat(document.getElementById('rep-credito').value || 0),
-        debito: parseFloat(document.getElementById('rep-debito').value || 0),
-        alelo: parseFloat(document.getElementById('rep-alelo').value || 0),
-        pluxee: parseFloat(document.getElementById('rep-pluxee').value || 0),
-        pix: parseFloat(document.getElementById('rep-pix').value || 0),
-        dinheiro: parseFloat(document.getElementById('rep-dinheiro').value || 0),
-        observacoes: document.getElementById('rep-obs').value.trim()
+        competencia,
+        periodo_inicio: periodoInicio,
+        periodo_fim: periodoFim,
+        data_pagamento: dataPagamento,
+        status_fechamento: statusFechamento,
+        escopo: 'consolidado_sem_separacao',
+        pedidos_99food: parseInt(document.getElementById('rep-qtd-99')?.value || 0, 10),
+        repasse_99food: repasse99,
+        vendas_cielo: parseInt(document.getElementById('rep-qtd-cielo')?.value || 0, 10),
+        bruto_cielo: brutoCielo,
+        liquido_cielo: liqCielo,
+        pedidos_ifood: parseInt(document.getElementById('rep-qtd-ifood')?.value || 0, 10),
+        vendas_ifood: vendasIfood,
+        repasse_conc_ifood_guilhermo: concIfood,
+        total_referencia_bruto: totalBruto,
+        total_referencia_liquido: totalLiquido,
+        observacao: document.getElementById('rep-obs').value.trim()
       };
 
-      const { error } = await sb.from('fechamento_mensal').insert([payload]);
+      const { error } = await sb
+        .from('fechamento_mensal')
+        .upsert([payload], { onConflict: 'competencia,escopo' });
+
       if (error) {
         msgEl.className = 'feedback-msg text-danger';
         msgEl.textContent = 'Erro ao salvar: ' + error.message;
         return;
       }
 
-      ['rep-food99','rep-ifood','rep-credito','rep-debito','rep-alelo','rep-pluxee','rep-pix','rep-dinheiro'].forEach(id => {
-        document.getElementById(id).value = '0';
-      });
       document.getElementById('rep-obs').value = '';
       msgEl.className = 'feedback-msg text-success';
-      msgEl.textContent = '✓ Repasse semanal salvo!';
+      msgEl.textContent = '✓ Repasse mensal salvo!';
       await carregarTudo();
     });
 
     function renderizarRepasses() {
       const tbody = document.getElementById('tabela-repasses');
       if (!tbody) return;
-      const mesFiltro = document.getElementById('rep-filtro-mes').value || hojeISO().slice(0, 7);
-      const semanas = calcularSemanasDoMes(mesFiltro);
-      const itensMes = listaRepasses.filter(r => r.mes_referencia === mesFiltro);
+      const mesFiltro = document.getElementById('rep-filtro-mes').value || '';
+      const itens = mesFiltro
+        ? listaRepasses.filter(r => r.competencia === mesFiltro)
+        : listaRepasses;
 
       let totalEntradasMes = 0;
-      const rows = semanas.map(sem => {
-        const reg = itensMes.find(r => Number(r.semana_numero) === sem.numero);
-        if (!reg) {
-          return `
-            <tr style="color: var(--muted);">
-              <td><strong>${sem.label}</strong></td>
-              <td>${fmtData(sem.dataSugerida)}</td>
-              <td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td>
-              <td><strong>R$ 0,00</strong></td>
-              <td>Aguardando lançamento</td>
-              <td>-</td>
-            </tr>
-          `;
-        }
-        const total = Number(reg.food99||0) + Number(reg.ifood||0) + Number(reg.credito||0) +
-          Number(reg.debito||0) + Number(reg.alelo||0) + Number(reg.pluxee||0) +
-          Number(reg.pix||0) + Number(reg.dinheiro||0);
-        totalEntradasMes += total;
+      const rows = itens.map(reg => {
+        const totalRef = Number(reg.total_referencia_bruto || (
+          Number(reg.repasse_99food || 0) +
+          Number(reg.bruto_cielo || 0) +
+          Number(reg.vendas_ifood || 0)
+        ));
+        totalEntradasMes += totalRef;
+        const statusBadge = reg.status_fechamento === 'fechado'
+          ? '<span class="badge badge-pago">FECHADO</span>'
+          : '<span class="badge badge-hoje">PARCIAL</span>';
         return `
           <tr>
-            <td><strong>${sem.label}</strong></td>
-            <td>${fmtData(reg.data_pagamento)}</td>
-            <td>${fmtMoeda(reg.food99)}</td>
-            <td>${fmtMoeda(reg.ifood)}</td>
-            <td>${fmtMoeda(reg.credito)}</td>
-            <td>${fmtMoeda(reg.debito)}</td>
-            <td>${fmtMoeda(reg.alelo)}</td>
-            <td>${fmtMoeda(reg.pluxee)}</td>
-            <td>${fmtMoeda(reg.pix)}</td>
-            <td>${fmtMoeda(reg.dinheiro)}</td>
-            <td class="text-success"><strong>${fmtMoeda(total)}</strong></td>
-            <td>${reg.observacoes || '-'}</td>
+            <td><strong>${reg.competencia || '-'}</strong></td>
+            <td>${fmtData(reg.data_pagamento || reg.periodo_fim)}</td>
+            <td>${statusBadge}</td>
+            <td>${fmtMoeda(reg.repasse_99food)}</td>
+            <td>${fmtMoeda(reg.vendas_ifood)}</td>
+            <td>${fmtMoeda(reg.bruto_cielo)}</td>
+            <td>${fmtMoeda(reg.liquido_cielo)}</td>
+            <td>${fmtMoeda(reg.repasse_conc_ifood_guilhermo)}</td>
+            <td class="text-success"><strong>${fmtMoeda(totalRef)}</strong></td>
+            <td>${reg.observacao || '-'}</td>
             <td><button class="btn-danger btn-sm" onclick="excluirRepasse('${reg.id}')">✕</button></td>
           </tr>
         `;
       });
 
-      tbody.innerHTML = rows.join('');
+      tbody.innerHTML = rows.length
+        ? rows.join('')
+        : '<tr><td colspan="11" style="color: var(--muted);">Nenhum fechamento mensal encontrado para o filtro selecionado.</td></tr>';
 
-      const inicioMes = `${mesFiltro}-01`;
-      const [ano, mes] = mesFiltro.split('-').map(Number);
+      const refMes = mesFiltro || hojeISO().slice(0, 7);
+      const inicioMes = `${refMes}-01`;
+      const [ano, mes] = refMes.split('-').map(Number);
       const ultimoDia = new Date(ano, mes, 0).getDate();
-      const fimMes = `${mesFiltro}-${String(ultimoDia).padStart(2, '0')}`;
+      const fimMes = `${refMes}-${String(ultimoDia).padStart(2, '0')}`;
 
       const pagosMes = listaPagamentos.filter(p =>
         p.status === 'PAGO' && p.data_pagamento && p.data_pagamento >= inicioMes && p.data_pagamento <= fimMes
