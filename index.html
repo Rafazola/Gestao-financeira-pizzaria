@@ -1284,16 +1284,37 @@
         p.status === 'PAGO' && p.data_pagamento && p.data_pagamento >= inicio && p.data_pagamento <= fim
       );
 
+      const mesInicio = inicio.slice(0, 7);
+      const mesFim = fim.slice(0, 7);
+      const repassesFiltrados = listaRepasses.filter(r =>
+        r.competencia && r.competencia >= mesInicio && r.competencia <= mesFim
+      );
+
       let dinheiro = 0, pix = 0, credito = 0, debito = 0, ifood = 0, food99 = 0, sangrias = 0;
+      let qtdPedidos99 = 0, qtdPedidosIfood = 0, qtdVendasCielo = 0;
       cxFiltrados.forEach(c => {
-        dinheiro += Number(c.dinheiro || 0);
-        pix += Number(c.pix || 0);
-        credito += Number(c.credito || 0);
-        debito += Number(c.debito || 0);
-        ifood += Number(c.ifood || 0);
-        food99 += Number(c.food99 || 0);
         sangrias += Number(c.sangrias_saidas || 0);
       });
+
+      if (repassesFiltrados.length > 0) {
+        repassesFiltrados.forEach(r => {
+          food99 += Number(r.repasse_99food || 0);
+          ifood += Number(r.vendas_ifood || 0);
+          debito += Number(r.liquido_cielo || r.bruto_cielo || 0);
+          qtdPedidos99 += Number(r.pedidos_99food || 0);
+          qtdPedidosIfood += Number(r.pedidos_ifood || 0);
+          qtdVendasCielo += Number(r.vendas_cielo || 0);
+        });
+      } else {
+        cxFiltrados.forEach(c => {
+          dinheiro += Number(c.dinheiro || 0);
+          pix += Number(c.pix || 0);
+          credito += Number(c.credito || 0);
+          debito += Number(c.debito || 0);
+          ifood += Number(c.ifood || 0);
+          food99 += Number(c.food99 || 0);
+        });
+      }
 
       const totalEntradas = dinheiro + pix + credito + debito + ifood + food99;
       const mediaPorSemana = totalEntradas / semanasPeriodo;
@@ -1403,6 +1424,7 @@
       dadosRelatorioAtual = {
         inicio, fim, diasPeriodo, semanasPeriodo, mediaPorSemana,
         dinheiro, pix, credito, debito, ifood, food99, totalEntradas,
+        qtdPedidos99, qtdPedidosIfood, qtdVendasCielo,
         pagoFuncionarios, pagoFornecedores, pagoContasAluguel, sangrias, contasPagas, totalSaidas, saldoFinal,
         vencidoAtual, aVencerAtual, assinadaAtual, aporteLeriel, dividasAbertasAtual, saldoAposLeriel, deficitPeriodo, totalNegativadoAtual,
         pagosClassificados
@@ -1475,9 +1497,37 @@
         doc.addImage(imgData, 'PNG', 120, yEnt + 1, 76, 62);
       }
 
-      const ySaidas = Math.max(doc.lastAutoTable.finalY, yEnt + 66) + 8;
+      const yPlat = Math.max(doc.lastAutoTable.finalY, yEnt + 66) + 8;
       doc.setFontSize(11);
-      doc.text('3. Saidas Pagas no Periodo (Funcionarios, Fornecedores, Contas & Aluguel)', 14, ySaidas);
+      doc.text('3. Pedidos e Ticket Medio por Plataforma', 14, yPlat);
+
+      const ticket99 = d.qtdPedidos99 > 0 ? d.food99 / d.qtdPedidos99 : 0;
+      const ticketIfood = d.qtdPedidosIfood > 0 ? d.ifood / d.qtdPedidosIfood : 0;
+      const ticketCielo = d.qtdVendasCielo > 0 ? d.debito / d.qtdVendasCielo : 0;
+      const totalQtdPlat = d.qtdPedidos99 + d.qtdPedidosIfood + d.qtdVendasCielo;
+      const totalValPlat = d.food99 + d.ifood + d.debito;
+      const ticketGeral = totalQtdPlat > 0 ? totalValPlat / totalQtdPlat : 0;
+
+      doc.autoTable({
+        startY: yPlat + 3,
+        head: [['Plataforma', 'Qtd. Pedidos / Vendas', 'Valor Total', 'Media por Pedido (Ticket)']],
+        body: [
+          ['99Food', String(d.qtdPedidos99), fmtMoeda(d.food99), d.qtdPedidos99 > 0 ? fmtMoeda(ticket99) : '-'],
+          ['iFood', String(d.qtdPedidosIfood), fmtMoeda(d.ifood), d.qtdPedidosIfood > 0 ? fmtMoeda(ticketIfood) : '-'],
+          ['Cielo (Debito/Credito)', String(d.qtdVendasCielo), fmtMoeda(d.debito), d.qtdVendasCielo > 0 ? fmtMoeda(ticketCielo) : '-'],
+          [{ content: 'TOTAL CONSOLIDADO', styles: { fontStyle: 'bold', fillColor: [241, 245, 249] } },
+           { content: String(totalQtdPlat), styles: { fontStyle: 'bold', fillColor: [241, 245, 249] } },
+           { content: fmtMoeda(totalValPlat), styles: { fontStyle: 'bold', fillColor: [241, 245, 249] } },
+           { content: totalQtdPlat > 0 ? fmtMoeda(ticketGeral) : '-', styles: { fontStyle: 'bold', fillColor: [241, 245, 249] } }]
+        ],
+        theme: 'grid',
+        headStyles: { fillColor: [15, 118, 110] },
+        styles: { fontSize: 9.0 }
+      });
+
+      const ySaidas = doc.lastAutoTable.finalY + 8;
+      doc.setFontSize(11);
+      doc.text('4. Saidas Pagas no Periodo (Funcionarios, Fornecedores, Contas & Aluguel)', 14, ySaidas);
 
       doc.autoTable({
         startY: ySaidas + 3,
@@ -1499,7 +1549,7 @@
       const yNeg = doc.lastAutoTable.finalY + 8;
       doc.setFontSize(11);
       doc.setTextColor(220, 38, 38);
-      doc.text('4. Posicao Atual - Quanto Estamos Negativados no Momento', 14, yNeg);
+      doc.text('5. Posicao Atual - Quanto Estamos Negativados no Momento', 14, yNeg);
       doc.setTextColor(30, 41, 59);
 
       doc.autoTable({
@@ -1522,7 +1572,7 @@
       if (d.pagosClassificados.length > 0) {
         doc.addPage();
         doc.setFontSize(12);
-        doc.text('5. Detalhamento das Contas Pagas no Periodo', 14, 18);
+        doc.text('6. Detalhamento das Contas Pagas no Periodo', 14, 18);
 
         doc.autoTable({
           startY: 22,
